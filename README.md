@@ -30,13 +30,13 @@ terminal — sharing the same Rust + GTK4 stack and update mechanism.
 ### From .deb (Ubuntu)
 
 ```bash
-sudo apt install -y ./rtool_0.3.0_amd64.deb
+sudo apt install -y ./rtool_0.3.2_amd64.deb
 ```
 
 Build the package from source:
 
 ```bash
-./packaging/deb/build-deb.sh 0.3.0 amd64
+./packaging/deb/build-deb.sh 0.3.2 amd64
 ```
 
 ### From source

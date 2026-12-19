@@ -10,13 +10,14 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use zbus::blocking::{Connection, MessageIterator};
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 use zbus::MatchRule;
 
 use crate::color::Rgb;
 
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
 const REQUEST_IFACE: &str = "org.freedesktop.portal.Request";
+const REQUEST_PATH_PREFIX: &str = "/org/freedesktop/portal/desktop/request";
 
 #[derive(Debug)]
 pub enum PickResult {
@@ -35,46 +36,62 @@ impl std::fmt::Display for PickError {
 
 static TOKEN: AtomicU64 = AtomicU64::new(0);
 
+/// Handle token; must be a valid D-Bus object path element (letters, digits,
+/// underscore only — a hyphen is rejected by the portal as InvalidArgument).
+fn next_token() -> String {
+    format!("rtool{}_{}", std::process::id(), TOKEN.fetch_add(1, Ordering::Relaxed))
+}
+
 /// Blocks until the user picks a color or cancels. Never call on the GTK thread.
 pub fn pick_color() -> Result<PickResult, PickError> {
     let conn = Connection::session().map_err(|e| PickError(format!("no session bus: {e}")))?;
 
-    // Register the response listener *before* the request: the portal emits
-    // `Response` on its own schedule and we correlate by handle_token.
+    // Register the response listener *before* the request so no signal is
+    // lost. Responses carry no handle_token: they are matched by the
+    // Request object path returned from PickColor.
     let rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
         .interface(REQUEST_IFACE)
         .map_err(|e| PickError(format!("bad match rule: {e}")))?
         .member("Response")
         .map_err(|e| PickError(format!("bad match rule: {e}")))?
+        .path_namespace(REQUEST_PATH_PREFIX)
+        .map_err(|e| PickError(format!("bad match rule: {e}")))?
         .build();
     let iter = MessageIterator::for_match_rule(rule, &conn, Some(8))
         .map_err(|e| PickError(format!("match rule failed: {e}")))?;
 
-    let token = format!("rtool{}-{}", std::process::id(), TOKEN.fetch_add(1, Ordering::Relaxed));
+    let token = next_token();
 
     let mut options = HashMap::new();
-    options.insert("handle_token".to_string(), Value::from(token.clone()));
+    options.insert("handle_token".to_string(), Value::from(token));
 
-    conn.call_method(
-        Some(PORTAL),
-        "/org/freedesktop/portal/desktop",
-        Some("org.freedesktop.portal.Screenshot"),
-        "PickColor",
-        &(String::new(), options),
-    )
-    .map_err(|e| PickError(format!("PickColor call failed: {e}")))?;
+    let reply = conn
+        .call_method(
+            Some(PORTAL),
+            "/org/freedesktop/portal/desktop",
+            Some("org.freedesktop.portal.Screenshot"),
+            "PickColor",
+            &(String::new(), options),
+        )
+        .map_err(|e| PickError(format!("PickColor call failed: {e}")))?;
+    let handle: OwnedObjectPath = reply
+        .body()
+        .deserialize()
+        .map_err(|e| PickError(format!("parse PickColor handle: {e}")))?;
+    let handle = handle.as_str().to_string();
 
     for msg in iter {
         let msg = msg.map_err(|e| PickError(format!("read response: {e}")))?;
+        let header = msg.header();
+        let Some(path) = header.path() else { continue };
+        if path.as_str() != handle {
+            continue;
+        }
         let (code, results): (u32, HashMap<String, OwnedValue>) = msg
             .body()
             .deserialize()
             .map_err(|e| PickError(format!("parse response: {e}")))?;
-
-        if !matches_token(&results, &token) {
-            continue;
-        }
 
         return match code {
             0 => color_from(&results)
@@ -88,16 +105,6 @@ pub fn pick_color() -> Result<PickResult, PickError> {
     Err(PickError("portal closed before responding".into()))
 }
 
-fn matches_token(results: &HashMap<String, OwnedValue>, token: &str) -> bool {
-    results
-        .get("handle_token")
-        .and_then(|v| match &**v {
-            Value::Str(s) => Some(s.as_str() == token),
-            _ => None,
-        })
-        .unwrap_or(false)
-}
-
 fn color_from(results: &HashMap<String, OwnedValue>) -> Option<Rgb> {
     let v = results.get("color")?;
     let Value::Structure(s) = &**v else { return None };
@@ -107,4 +114,16 @@ fn color_from(results: &HashMap<String, OwnedValue>) -> Option<Rgb> {
         _ => None,
     };
     Some(Rgb::new(d(0)?, d(1)?, d(2)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_is_valid_object_path_element() {
+        let t = next_token();
+        assert!(!t.is_empty());
+        assert!(t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'), "bad token: {t}");
+    }
 }
