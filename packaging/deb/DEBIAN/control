@@ -1,9 +1,9 @@
-Package: toolbox
-Version: 0.1.0
+Package: rtool
+Version: 0.2.0
 Section: utils
 Priority: optional
 Architecture: amd64
 Depends: libgtk-4-1 (>= 4.10), libadwaita-1-0 (>= 1.2)
-Maintainer: geneshairzan <genes@toolbox.app>
-Description: Native Linux toolbox
+Maintainer: geneshairzan <genes@rtool.app>
+Description: rtool — native Linux toolbox
  Color picker and more utilities. Pure Rust and GTK4.

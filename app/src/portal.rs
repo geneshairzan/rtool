@@ -51,7 +51,7 @@ pub fn pick_color() -> Result<PickResult, PickError> {
     let iter = MessageIterator::for_match_rule(rule, &conn, Some(8))
         .map_err(|e| PickError(format!("match rule failed: {e}")))?;
 
-    let token = format!("toolbox{}-{}", std::process::id(), TOKEN.fetch_add(1, Ordering::Relaxed));
+    let token = format!("rtool{}-{}", std::process::id(), TOKEN.fetch_add(1, Ordering::Relaxed));
 
     let mut options = HashMap::new();
     options.insert("handle_token".to_string(), Value::from(token.clone()));

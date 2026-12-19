@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>org.toolbox.App</id>
-  <name>toolbox</name>
+  <id>org.rtool.App</id>
+  <name>rtool</name>
   <summary>Native Linux toolbox: color picker and more</summary>
   <description>
     <p>
-      A small, fast, native Linux toolbox. Pick a color from anywhere on
-      screen and copy it as HEX, RGB, HSL, HSV or CMYK. Pure Rust and GTK4.
+      rtool is a small, fast, native Linux toolbox. Pick a color from
+      anywhere on screen and copy it as HEX, RGB, HSL, HSV or CMYK. Pure
+      Rust and GTK4.
     </p>
   </description>
   <metadata_license>MIT</metadata_license>
@@ -14,11 +15,11 @@
   <developer id="geneshairzan">
     <name>geneshairzan</name>
   </developer>
-  <launchable type="desktop-id">org.toolbox.App.desktop</launchable>
-  <icon type="stock">toolbox</icon>
+  <launchable type="desktop-id">org.rtool.App.desktop</launchable>
+  <icon type="stock">rtool</icon>
   <categories>
     <category>Utility</category>
     <category>Graphics</category>
   </categories>
-  <url type="homepage">https://github.com/geneshairzan/linux_toolkit</url>
+  <url type="homepage">https://github.com/geneshairzan/rtool</url>
 </component>

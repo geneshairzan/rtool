@@ -1,13 +1,13 @@
 [package]
-name = "toolbox"
-version = "0.1.0"
+name = "rtool"
+version = "0.2.0"
 edition = "2021"
-authors = ["Toolbox Team"]
-description = "Native Linux toolbox: color picker and more"
-default-run = "toolbox"
+authors = ["rtool Team"]
+description = "rtool — a native Linux toolbox: color picker and more"
+default-run = "rtool"
 
 [[bin]]
-name = "toolbox"
+name = "rtool"
 path = "src/main.rs"
 
 [dependencies]

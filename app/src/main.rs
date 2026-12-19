@@ -1,4 +1,4 @@
-//! Native Linux toolbox. First tool: the color picker.
+//! rtool — a native Linux toolbox. First tool: the color picker.
 
 mod color;
 mod portal;
@@ -10,7 +10,7 @@ use gtk4::prelude::*;
 
 fn main() {
     let app = libadwaita::Application::builder()
-        .application_id("org.toolbox.App")
+        .application_id("org.rtool.App")
         .build();
 
     app.connect_startup(|_| {

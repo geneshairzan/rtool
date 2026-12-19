@@ -76,7 +76,7 @@ fn show_modal(
 impl MainWindow {
     pub fn new(app: &libadwaita::Application) -> Self {
         let window = libadwaita::ApplicationWindow::new(app);
-        window.set_title(Some("Toolbox"));
+        window.set_title(Some("rtool"));
         window.set_default_size(760, 560);
 
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);

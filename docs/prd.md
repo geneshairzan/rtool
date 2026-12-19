@@ -1,5 +1,5 @@
 # Product Requirements Document (PRD)
-## Native Linux Toolbox — Color Picker (first tool)
+## rtool — Color Picker (first tool)
 
 **Status:** Draft v0.1
 **Platform:** Ubuntu 26.04 LTS (Wayland)
@@ -10,7 +10,7 @@
 
 ## 1. Overview
 
-A small, fast, native Linux **toolbox**: a single window hosting a sidebar of
+A small, fast, native Linux **toolbox** called **rtool**: a single window hosting a sidebar of
 small utilities. The first utility is a **screen color picker**, modelled on
 PowerToys Color Picker: sample a color from anywhere on screen and copy it in
 several formats.

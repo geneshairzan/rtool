@@ -1,4 +1,4 @@
-//! Tool registry. A "tool" is one pane in the toolbox. Adding a tool means
+//! Tool registry. A "tool" is one pane in rtool. Adding a tool means
 //! implementing [`Tool`] and appending it in [`all`].
 
 pub mod color_picker;

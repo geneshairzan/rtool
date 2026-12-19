@@ -1,7 +1,10 @@
-# toolbox
+# rtool
 
 A native Linux toolbox in Rust (GTK4 + libadwaita). First tool: **Color Picker**.
 More tools are planned.
+
+A sibling of [rmux](https://github.com/geneshairzan/rmux) — the native Linux
+terminal — sharing the same Rust + GTK4 stack and update mechanism.
 
 ## Features
 
@@ -28,16 +31,16 @@ sudo apt install -y build-essential libgtk-4-dev libadwaita-1-dev
 make build     # release build
 make run       # debug run
 make test      # unit tests
-make deb       # build app/target/deb-stage/toolbox_<version>_amd64.deb
+make deb       # build app/target/deb-stage/rtool_<version>_amd64.deb
 make install-user
 ```
 
-## Install (this machine)
+## Install
 
 From a GitHub release `.deb`:
 
 ```bash
-sudo apt install -y ./toolbox_0.1.0_amd64.deb
+sudo apt install -y ./rtool_0.2.0_amd64.deb
 ```
 
 Or from source:
@@ -49,11 +52,11 @@ make install-user
 ## Release
 
 ```bash
-git tag v0.1.0
+git tag v0.2.0
 git push origin main --tags
-./packaging/deb/build-deb.sh 0.1.0 amd64
-gh release create v0.1.0 app/target/deb-stage/toolbox_0.1.0_amd64.deb \
-  --title "v0.1.0" --notes "First release: Color Picker"
+./packaging/deb/build-deb.sh 0.2.0 amd64
+gh release create v0.2.0 app/target/deb-stage/rtool_0.2.0_amd64.deb \
+  --title "v0.2.0" --notes "Rebranded as rtool"
 ```
 
 ## Layout
@@ -66,4 +69,6 @@ data/        Desktop entry, metainfo, icon
 packaging/   Debian packaging
 ```
 
-The binary/package name is `toolbox`; the GitHub repo is `linux_toolkit`.
+## License
+
+MIT (add `LICENSE` before publishing).
