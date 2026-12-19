@@ -13,11 +13,13 @@ terminal — sharing the same Rust + GTK4 stack and update mechanism.
 - Live swatch plus five formats: HEX, RGB, HSL, HSV, CMYK.
 - One-click copy of any format to the clipboard.
 - Tool sidebar, ready for more tools.
+- Top-bar indicator: closing the window hides it to the Ubuntu top bar and
+  keeps running — restore it from the indicator icon, or quit from its menu.
 - In-app **Check for Updates** (header-bar icon): queries GitHub releases and
   installs via `pkexec dpkg -i`, then relaunches.
 
-The window **never closes except via the header-bar close button** — picking a
-color, switching tools or an error never quits the app.
+Closing the window hides to the top-bar indicator instead of quitting; picking
+a color, switching tools or an error never quits the app.
 
 ## Build
 
@@ -48,6 +50,10 @@ Or from source:
 ```bash
 make install-user
 ```
+
+> The top-bar icon needs the `rtool` icon in the icon theme (installed by the
+> `.deb` or `make install-user`) and, on stock GNOME, the AppIndicator
+> extension (Ubuntu ships `ubuntu-appindicators`).
 
 ## Release
 

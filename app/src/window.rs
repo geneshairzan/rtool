@@ -1,6 +1,7 @@
 //! Root window: header bar (the only close affordance), a tool sidebar,
 //! and a stack of tool views. The header bar also hosts the update check.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -8,6 +9,7 @@ use std::time::Duration;
 use gtk4::prelude::*;
 use libadwaita::prelude::*;
 
+use crate::tray::TrayAction;
 use crate::{tools, updater};
 
 pub struct MainWindow {
@@ -74,7 +76,7 @@ fn show_modal(
 }
 
 impl MainWindow {
-    pub fn new(app: &libadwaita::Application) -> Self {
+    pub fn new(app: &libadwaita::Application, tray_rx: mpsc::Receiver<TrayAction>) -> Self {
         let window = libadwaita::ApplicationWindow::new(app);
         window.set_title(Some("rtool"));
         window.set_default_size(760, 560);
@@ -137,11 +139,46 @@ impl MainWindow {
         root.append(&body);
         window.set_content(Some(&root));
 
-        // Rule: the window only ever closes via the header-bar close button.
-        // Picking a color, switching tools or errors never quit the app.
-        window.connect_close_request(move |_| glib::Propagation::Proceed);
+        // Rule: closing the window hides to the top-bar indicator (keeps
+        // running). The app only quits via the indicator "Quit" menu or an
+        // update-install relaunch, both of which set `confirmed_quit`.
+        let confirmed_quit = Rc::new(Cell::new(false));
+        {
+            let win_ref = window.clone();
+            let quit_flag = confirmed_quit.clone();
+            window.connect_close_request(move |_| {
+                if quit_flag.get() {
+                    return glib::Propagation::Proceed;
+                }
+                win_ref.set_visible(false);
+                glib::Propagation::Stop
+            });
+        }
 
-        wire_updates(&window, &btn_update);
+        // Drain top-bar indicator actions on the GTK loop.
+        {
+            let tray_rx = Rc::new(std::cell::RefCell::new(tray_rx));
+            let win_tray = window.clone();
+            let quit_tray = confirmed_quit.clone();
+            glib::timeout_add_local(Duration::from_millis(50), move || {
+                let rx = tray_rx.borrow();
+                while let Ok(action) = rx.try_recv() {
+                    match action {
+                        TrayAction::ShowWindow => {
+                            win_tray.set_visible(true);
+                            win_tray.present();
+                        }
+                        TrayAction::Quit => {
+                            quit_tray.set(true);
+                            win_tray.close();
+                        }
+                    }
+                }
+                glib::ControlFlow::Continue
+            });
+        }
+
+        wire_updates(&window, &btn_update, confirmed_quit.clone());
 
         Self { window }
     }
@@ -153,7 +190,11 @@ impl MainWindow {
 
 /// Check-for-updates flow: network + install run on worker threads, results
 /// drain on the GTK loop. A successful install relaunches the app and quits.
-fn wire_updates(window: &libadwaita::ApplicationWindow, btn_update: &gtk4::Button) {
+fn wire_updates(
+    window: &libadwaita::ApplicationWindow,
+    btn_update: &gtk4::Button,
+    confirmed_quit: Rc<Cell<bool>>,
+) {
     let (tx, rx) = mpsc::channel::<UpdateMsg>();
 
     // Relaunch after install: wait for this process to exit, then exec the
@@ -177,6 +218,7 @@ fn wire_updates(window: &libadwaita::ApplicationWindow, btn_update: &gtk4::Butto
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn();
+            confirmed_quit.set(true);
             window.close();
         })
     };

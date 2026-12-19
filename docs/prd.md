@@ -27,15 +27,16 @@ several formats.
 - Global activation shortcut (Win+Shift+C equivalent) — needs the
   GlobalShortcuts portal; later.
 - Color-name lookup, history, editor, palette.
-- Tray / top-bar indicator.
 - Windows and macOS.
 
 ## 4. Lifecycle rule
 
-> The window **never closes except via the header-bar close button.**
+> Closing the window hides it to the top-bar indicator (the app keeps running);
+> quitting happens only from the indicator's "Quit" menu, or an update-install
+> relaunch.
 
 Picking a color, switching tools, or a portal error must never terminate the
-process. The close button is the single, explicit quit path.
+process. The top-bar indicator is the single, explicit quit path.
 
 ## 5. Functional requirements (Color Picker)
 

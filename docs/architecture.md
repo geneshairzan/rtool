@@ -4,13 +4,15 @@
 
 ```
 app/src/
-├── main.rs      # libadwaita Application, single-instance startup
-├── window.rs    # Header bar + tool sidebar + view stack
+├── main.rs      # libadwaita Application, single-instance startup, tray spawn
+├── window.rs    # Header bar + tool sidebar + view stack + tray/update wiring
 ├── tools/
 │   ├── mod.rs   # Tool trait + registry
 │   └── color_picker.rs  # Color Picker tool (swatch, formats, copy, pick flow)
 ├── color.rs     # Pure color math (no GTK), unit-tested
-└── portal.rs    # XDG desktop portal PickColor client (zbus)
+├── portal.rs    # XDG desktop portal PickColor client (zbus)
+├── tray.rs      # Top-bar indicator (StatusNotifierItem via ksni)
+└── updater.rs   # GitHub release check + deb install + relaunch
 ```
 
 ## Design
@@ -33,5 +35,7 @@ reference `rmux` terminal).
 
 ## Close rule
 
-`window.rs` wires `close_request` to `Proceed` and nothing else closes the
-window, so the header-bar close button is the only quit path.
+`window.rs` hides to the top-bar indicator on `close_request` (Stop) unless the
+shared `confirmed_quit` flag is set. The indicator's "Quit" menu (and the
+update-install relaunch) set that flag and close for real, so the indicator is
+the only quit path.
