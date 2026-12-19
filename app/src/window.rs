@@ -102,7 +102,7 @@ impl MainWindow {
         stack.set_hexpand(true);
         stack.set_vexpand(true);
 
-        let tools = tools::all();
+        let tools = tools::all(&window);
         let names: Rc<Vec<&'static str>> = Rc::new(tools.iter().map(|t| t.name()).collect());
 
         let mut first_row = None;

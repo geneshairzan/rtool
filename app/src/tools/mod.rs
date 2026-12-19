@@ -10,6 +10,6 @@ pub trait Tool {
 }
 
 /// Every tool, in sidebar order. New tools go here.
-pub fn all() -> Vec<Box<dyn Tool>> {
-    vec![Box::new(color_picker::ColorPickerTool::new())]
+pub fn all(window: &libadwaita::ApplicationWindow) -> Vec<Box<dyn Tool>> {
+    vec![Box::new(color_picker::ColorPickerTool::new(window))]
 }

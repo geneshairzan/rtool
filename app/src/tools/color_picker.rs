@@ -31,7 +31,8 @@ impl Tool for ColorPickerTool {
 }
 
 impl ColorPickerTool {
-    pub fn new() -> Self {
+    pub fn new(window: &libadwaita::ApplicationWindow) -> Self {
+        let window = window.clone();
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 16);
         root.set_margin_top(16);
         root.set_margin_bottom(16);
@@ -109,18 +110,32 @@ impl ColorPickerTool {
         };
 
         // Pick flow: worker thread blocks on the portal, result drains on the
-        // GTK loop. The window stays up; only the header-bar close quits.
+        // GTK loop. The window hides first so it isn't in the pick area
+        // (PowerToys-style), then restores when a result arrives.
         let (tx, rx) = mpsc::channel::<Result<PickResult, portal::PickError>>();
         {
             let tx = tx.clone();
             let status = status.clone();
             let pick = pick.clone();
+            let window = window.clone();
             pick.clone().connect_clicked(move |_| {
                 pick.set_sensitive(false);
                 status.set_text("Picking… press Esc to cancel");
+                window.set_visible(false);
                 let tx = tx.clone();
-                std::thread::spawn(move || {
-                    let _ = tx.send(portal::pick_color());
+                let window = window.clone();
+                // Safety: if the portal never answers, restore the window.
+                glib::timeout_add_local_once(Duration::from_secs(90), move || {
+                    if !window.is_visible() {
+                        window.present();
+                    }
+                });
+                // Let the compositor actually unmap the window before the
+                // portal screenshots, so rtool itself is not in the pick area.
+                glib::timeout_add_local_once(Duration::from_millis(250), move || {
+                    std::thread::spawn(move || {
+                        let _ = tx.send(portal::pick_color());
+                    });
                 });
             });
         }
@@ -129,9 +144,11 @@ impl ColorPickerTool {
             let update = update.clone();
             let status = status.clone();
             let pick = pick.clone();
+            let window = window.clone();
             glib::timeout_add_local(Duration::from_millis(50), move || {
                 while let Ok(result) = rx.try_recv() {
                     pick.set_sensitive(true);
+                    window.present();
                     match result {
                         Ok(PickResult::Color(c)) => {
                             update(c);
