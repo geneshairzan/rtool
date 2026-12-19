@@ -26,6 +26,10 @@ fn main() {
         let provider = gtk4::CssProvider::new();
         provider.load_from_string(style::CUSTOM_CSS);
         if let Some(display) = gtk4::gdk::Display::default() {
+            // Dev runs: resolve bundled action icons (installed builds use
+            // /usr/share/icons/hicolor from the .deb / make install-user).
+            gtk4::IconTheme::for_display(&display)
+                .add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/../data/icons"));
             gtk4::style_context_add_provider_for_display(
                 &display,
                 &provider,

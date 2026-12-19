@@ -34,14 +34,14 @@ terminal — sharing the same Rust + GTK4 stack and update mechanism.
 Download the latest `.deb` from [GitHub Releases](https://github.com/geneshairzan/rtool/releases/latest), then:
 
 ```bash
-curl -LO https://github.com/geneshairzan/rtool/releases/download/v0.4.0/rtool_0.4.0_amd64.deb
-sudo apt install -y ./rtool_0.4.0_amd64.deb
+curl -LO https://github.com/geneshairzan/rtool/releases/download/v0.4.1/rtool_0.4.1_amd64.deb
+sudo apt install -y ./rtool_0.4.1_amd64.deb
 ```
 
 Build the package from source:
 
 ```bash
-./packaging/deb/build-deb.sh 0.4.0 amd64
+./packaging/deb/build-deb.sh 0.4.1 amd64
 ```
 
 ### From source

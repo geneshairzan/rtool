@@ -3,7 +3,7 @@
 #   ./packaging/deb/build-deb.sh [version] [arch]
 set -euo pipefail
 
-VERSION="${1:-0.2.0}"
+VERSION="${1:-0.4.1}"
 ARCH="${2:-amd64}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="$ROOT/app/target/deb-stage"
@@ -16,7 +16,8 @@ mkdir -p "$PKG/DEBIAN" \
   "$PKG/usr/bin" \
   "$PKG/usr/share/applications" \
   "$PKG/usr/share/metainfo" \
-  "$PKG/usr/share/icons/hicolor/scalable/apps"
+  "$PKG/usr/share/icons/hicolor/scalable/apps" \
+  "$PKG/usr/share/icons/hicolor/scalable/actions"
 
 sed -e "s/^Version: .*/Version: $VERSION/" \
     -e "s/^Architecture: .*/Architecture: $ARCH/" \
@@ -27,6 +28,8 @@ install -m 0755 "$ROOT/app/target/release/rtool" "$PKG/usr/bin/rtool"
 install -m 0644 "$ROOT/data/org.rtool.App.desktop" "$PKG/usr/share/applications/org.rtool.App.desktop"
 install -m 0644 "$ROOT/data/org.rtool.App.metainfo.xml" "$PKG/usr/share/metainfo/org.rtool.App.metainfo.xml"
 install -m 0644 "$ROOT/data/icons/rtool.svg" "$PKG/usr/share/icons/hicolor/scalable/apps/rtool.svg"
+install -m 0644 "$ROOT/data/icons/hicolor/scalable/actions/rtool-picker-symbolic.svg" \
+  "$PKG/usr/share/icons/hicolor/scalable/actions/rtool-picker-symbolic.svg"
 
 dpkg-deb --root-owner-group --build "$PKG"
 echo "Built: $PKG.deb"

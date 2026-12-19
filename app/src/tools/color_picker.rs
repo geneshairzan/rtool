@@ -23,7 +23,7 @@ impl Tool for ColorPickerTool {
     }
 
     fn icon(&self) -> &'static str {
-        "color-select-symbolic"
+        "rtool-picker-symbolic"
     }
 
     fn view(&self) -> gtk4::Widget {
