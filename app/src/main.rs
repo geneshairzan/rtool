@@ -3,6 +3,7 @@
 mod color;
 mod portal;
 mod tools;
+mod updater;
 mod window;
 
 use gtk4::prelude::*;

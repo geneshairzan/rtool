@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=toolbox
+GenericName=Linux Toolbox
+Comment=Native Linux toolbox: color picker and more
+Exec=toolbox %U
+Icon=toolbox
+Terminal=false
+Type=Application
+Categories=Utility;Graphics;
+Keywords=toolbox;color;picker;tool;
+StartupNotify=true
+StartupWMClass=toolbox

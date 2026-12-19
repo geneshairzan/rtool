@@ -2,7 +2,7 @@ PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 MANIFEST := app/Cargo.toml
 
-.PHONY: all build run test install-user clean
+.PHONY: all build run test deb install-user clean
 
 all: build
 
@@ -14,6 +14,9 @@ run:
 
 test:
 	cargo test --manifest-path $(MANIFEST)
+
+deb:
+	./packaging/deb/build-deb.sh
 
 install-user: build
 	mkdir -p $(BINDIR)

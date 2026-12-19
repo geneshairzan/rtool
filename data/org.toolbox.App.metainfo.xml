@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.toolbox.App</id>
+  <name>toolbox</name>
+  <summary>Native Linux toolbox: color picker and more</summary>
+  <description>
+    <p>
+      A small, fast, native Linux toolbox. Pick a color from anywhere on
+      screen and copy it as HEX, RGB, HSL, HSV or CMYK. Pure Rust and GTK4.
+    </p>
+  </description>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="geneshairzan">
+    <name>geneshairzan</name>
+  </developer>
+  <launchable type="desktop-id">org.toolbox.App.desktop</launchable>
+  <icon type="stock">toolbox</icon>
+  <categories>
+    <category>Utility</category>
+    <category>Graphics</category>
+  </categories>
+  <url type="homepage">https://github.com/geneshairzan/linux_toolkit</url>
+</component>
