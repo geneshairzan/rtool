@@ -1,80 +1,73 @@
+<div align="center">
+
+<img src="data/icons/rtool.svg" width="128" height="128" alt="rtool logo"/>
+
 # rtool
 
-A native Linux toolbox in Rust (GTK4 + libadwaita). First tool: **Color Picker**.
-More tools are planned.
+**A fast, small, native Linux toolbox.**
+
+Color picker first, more tools to come. Pure Rust, GTK4.
+
+</div>
+
+---
+
+## Features
+
+| Area | Detail |
+|---|---|
+| Color Picker | Pick any color on screen (Wayland portal, no root) and copy it in five formats |
+| Formats | HEX, RGB, HSL, HSV and CMYK with one-click copy to the clipboard |
+| Tool sidebar | Ready for more tools — each tool is one file behind a shared `Tool` trait |
+| Top-bar indicator | Close hides to the Ubuntu top bar, the app keeps running |
+| Updates | In-app "Check for Updates" installs new releases via `pkexec`, then relaunches |
 
 A sibling of [rmux](https://github.com/geneshairzan/rmux) — the native Linux
 terminal — sharing the same Rust + GTK4 stack and update mechanism.
 
-## Features
+## Install
 
-- Pick a color from anywhere on the screen (works on Wayland via the XDG
-  desktop portal; no root needed).
-- Live swatch plus five formats: HEX, RGB, HSL, HSV, CMYK.
-- One-click copy of any format to the clipboard.
-- Tool sidebar, ready for more tools.
-- Top-bar indicator: closing the window hides it to the Ubuntu top bar and
-  keeps running — restore it from the indicator icon, or quit from its menu.
-- In-app **Check for Updates** (header-bar icon): queries GitHub releases and
-  installs via `pkexec dpkg -i`, then relaunches.
+### From .deb (Ubuntu)
 
-Closing the window hides to the top-bar indicator instead of quitting; picking
-a color, switching tools or an error never quits the app.
+```bash
+sudo apt install -y ./rtool_0.3.0_amd64.deb
+```
 
-## Build
+Build the package from source:
 
-System deps (Ubuntu):
+```bash
+./packaging/deb/build-deb.sh 0.3.0 amd64
+```
+
+### From source
 
 ```bash
 sudo apt install -y build-essential libgtk-4-dev libadwaita-1-dev
-```
-
-```bash
-make build     # release build
-make run       # debug run
-make test      # unit tests
-make deb       # build app/target/deb-stage/rtool_<version>_amd64.deb
+cargo run --release
 make install-user
 ```
 
-## Install
-
-From a GitHub release `.deb`:
+### Tests
 
 ```bash
-sudo apt install -y ./rtool_0.2.0_amd64.deb
+cargo test
 ```
 
-Or from source:
-
-```bash
-make install-user
-```
-
-> The top-bar icon needs the `rtool` icon in the icon theme (installed by the
-> `.deb` or `make install-user`) and, on stock GNOME, the AppIndicator
-> extension (Ubuntu ships `ubuntu-appindicators`).
-
-## Release
-
-```bash
-git tag v0.2.0
-git push origin main --tags
-./packaging/deb/build-deb.sh 0.2.0 amd64
-gh release create v0.2.0 app/target/deb-stage/rtool_0.2.0_amd64.deb \
-  --title "v0.2.0" --notes "Rebranded as rtool"
-```
-
-## Layout
+## Source layout
 
 ```
-app/         Rust application (Cargo project)
-docs/        PRD and architecture
-build/       Build scripts and packaging notes
-data/        Desktop entry, metainfo, icon
-packaging/   Debian packaging
+app/src/
+├── main.rs       # App entry, top-bar indicator startup
+├── window.rs     # Root window, header bar, close-to-tray
+├── tools/
+│   ├── mod.rs        # Tool trait + registry
+│   └── color_picker.rs  # Color Picker tool (swatch, formats, copy, pick)
+├── color.rs      # Color math (HEX/RGB/HSL/HSV/CMYK), unit-tested
+├── portal.rs     # XDG desktop portal PickColor client
+├── tray.rs       # Top-bar indicator (StatusNotifierItem)
+└── updater.rs    # Update check, deb install and relaunch
 ```
 
 ## License
 
-MIT (add `LICENSE` before publishing).
+[MIT](LICENSE).
