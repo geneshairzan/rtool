@@ -20,7 +20,11 @@ several formats.
 - Native GTK4/libadwaita UI, no webview.
 - Pick a color from the whole screen on Wayland without root.
 - Show and copy HEX, RGB, HSL, HSV, CMYK.
-- A tool sidebar so more utilities can be added without touching existing tools.
+- A tool sidebar so more utilities can be added without touching existing tools,
+  with Settings pinned to its bottom.
+- Keyboard shortcut to trigger the Color Picker (default `Ctrl+Shift+Alt+C`,
+  configurable in Settings).
+- Settings modal with Shortcuts and About (version + update check/install).
 
 ## 3. Non-goals (MVP)
 
@@ -48,6 +52,8 @@ process. The top-bar indicator is the single, explicit quit path.
 | F-04 | Copy any format to the clipboard in one click |
 | F-05 | Cancel with Esc returns to the previous state |
 | F-06 | Fail gracefully (message, no crash) when the portal is unavailable |
+| F-07 | Trigger picking from the configured shortcut (default `Ctrl+Shift+Alt+C`) |
+| F-08 | Settings (sidebar footer): edit/reset shortcut; About with version check and update install |
 
 ## 6. Future tools
 

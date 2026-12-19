@@ -14,6 +14,7 @@ use crate::portal::{self, PickResult};
 
 pub struct ColorPickerTool {
     view: gtk4::Widget,
+    action: Rc<dyn Fn()>,
 }
 
 impl Tool for ColorPickerTool {
@@ -27,6 +28,10 @@ impl Tool for ColorPickerTool {
 
     fn view(&self) -> gtk4::Widget {
         self.view.clone()
+    }
+
+    fn action(&self) -> Option<Rc<dyn Fn()>> {
+        Some(self.action.clone())
     }
 }
 
@@ -113,21 +118,34 @@ impl ColorPickerTool {
         // GTK loop. The window hides first so it isn't in the pick area
         // (PowerToys-style), then restores when a result arrives.
         let (tx, rx) = mpsc::channel::<Result<PickResult, portal::PickError>>();
-        {
+        let picking = Rc::new(Cell::new(false));
+
+        let trigger: Rc<dyn Fn()> = {
             let tx = tx.clone();
             let status = status.clone();
-            let pick = pick.clone();
+            let pick_btn = pick.clone();
             let window = window.clone();
-            pick.clone().connect_clicked(move |_| {
-                pick.set_sensitive(false);
-                status.set_text("Picking… press Esc to cancel");
+            let picking = picking.clone();
+            Rc::new(move || {
+                if picking.get() {
+                    return;
+                }
+                picking.set(true);
+                pick_btn.set_sensitive(false);
+                status.set_text("Picking… click anywhere on screen; Esc cancels");
                 window.set_visible(false);
                 let tx = tx.clone();
                 let window = window.clone();
+                let pick_btn = pick_btn.clone();
+                let picking = picking.clone();
+                let status_timeout = status.clone();
                 // Safety: if the portal never answers, restore the window.
                 glib::timeout_add_local_once(Duration::from_secs(90), move || {
-                    if !window.is_visible() {
+                    if picking.get() {
+                        picking.set(false);
+                        pick_btn.set_sensitive(true);
                         window.present();
+                        status_timeout.set_text("Pick timed out — try again");
                     }
                 });
                 // Let the compositor actually unmap the window before the
@@ -137,7 +155,11 @@ impl ColorPickerTool {
                         let _ = tx.send(portal::pick_color());
                     });
                 });
-            });
+            })
+        };
+        {
+            let trigger = trigger.clone();
+            pick.connect_clicked(move |_| trigger());
         }
 
         {
@@ -145,9 +167,12 @@ impl ColorPickerTool {
             let status = status.clone();
             let pick = pick.clone();
             let window = window.clone();
+            let picking = picking.clone();
             glib::timeout_add_local(Duration::from_millis(50), move || {
                 while let Ok(result) = rx.try_recv() {
+                    picking.set(false);
                     pick.set_sensitive(true);
+                    window.set_visible(true);
                     window.present();
                     match result {
                         Ok(PickResult::Color(c)) => {
@@ -169,6 +194,7 @@ impl ColorPickerTool {
 
         Self {
             view: root.upcast(),
+            action: trigger,
         }
     }
 }
