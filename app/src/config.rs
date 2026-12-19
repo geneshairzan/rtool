@@ -9,17 +9,54 @@ pub struct ShortcutsConfig {
     /// Shortcut that opens the Color Picker.
     #[serde(default = "default_pick_color")]
     pub pick_color: String,
+    /// Shortcut that starts a region screenshot.
+    #[serde(default = "default_screenshot")]
+    pub screenshot: String,
 }
 
 fn default_pick_color() -> String {
     String::from("Ctrl+Shift+Alt+C")
 }
 
+fn default_screenshot() -> String {
+    String::from("Ctrl+Shift+P")
+}
+
 impl Default for ShortcutsConfig {
     fn default() -> Self {
         Self {
             pick_color: default_pick_color(),
+            screenshot: default_screenshot(),
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScreenshotConfig {
+    /// Where captures are saved; empty means ~/Pictures/Screenshots.
+    #[serde(default)]
+    pub save_dir: String,
+    /// Imgur API client id for the editor's Upload button; empty disables it.
+    #[serde(default)]
+    pub imgur_client_id: String,
+}
+
+impl Default for ScreenshotConfig {
+    fn default() -> Self {
+        Self {
+            save_dir: String::new(),
+            imgur_client_id: String::new(),
+        }
+    }
+}
+
+impl ScreenshotConfig {
+    pub fn resolved_save_dir(&self) -> PathBuf {
+        if !self.save_dir.trim().is_empty() {
+            return PathBuf::from(self.save_dir.trim());
+        }
+        let home = std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("."));
+        home.join("Pictures").join("Screenshots")
     }
 }
 
@@ -27,6 +64,8 @@ impl Default for ShortcutsConfig {
 pub struct AppConfig {
     #[serde(default)]
     pub shortcuts: ShortcutsConfig,
+    #[serde(default)]
+    pub screenshot: ScreenshotConfig,
 }
 
 impl AppConfig {
@@ -117,14 +156,21 @@ mod tests {
     #[test]
     fn default_pick_shortcut() {
         assert_eq!(AppConfig::default().shortcuts.pick_color, "Ctrl+Shift+Alt+C");
+        assert_eq!(AppConfig::default().shortcuts.screenshot, "Ctrl+Shift+P");
     }
 
     #[test]
     fn old_or_empty_config_falls_back_to_default_shortcut() {
         let cfg: AppConfig = serde_json::from_str("{}").unwrap();
         assert_eq!(cfg.shortcuts.pick_color, "Ctrl+Shift+Alt+C");
+        assert_eq!(cfg.shortcuts.screenshot, "Ctrl+Shift+P");
         let cfg: AppConfig = serde_json::from_str(r#"{"shortcuts":{}}"#).unwrap();
         assert_eq!(cfg.shortcuts.pick_color, "Ctrl+Shift+Alt+C");
+        assert_eq!(cfg.shortcuts.screenshot, "Ctrl+Shift+P");
+        let cfg: AppConfig = serde_json::from_str(r#"{"shortcuts":{"pick_color":"Ctrl+P"}}"#).unwrap();
+        assert_eq!(cfg.shortcuts.pick_color, "Ctrl+P");
+        assert_eq!(cfg.shortcuts.screenshot, "Ctrl+Shift+P");
+        assert!(cfg.screenshot.imgur_client_id.is_empty());
     }
 
     #[test]

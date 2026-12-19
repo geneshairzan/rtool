@@ -1,12 +1,12 @@
 [Desktop Entry]
 Name=rtool
 GenericName=Linux Toolbox
-Comment=Native Linux toolbox: color picker and more
+Comment=Native Linux toolbox: color picker, screenshot annotator and more
 Exec=rtool %U
 Icon=rtool
 Terminal=false
 Type=Application
 Categories=Utility;Graphics;
-Keywords=rtool;color;picker;tool;
+Keywords=rtool;color;picker;screenshot;annotate;capture;flameshot;tool;
 StartupNotify=true
 StartupWMClass=rtool

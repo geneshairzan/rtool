@@ -49,10 +49,10 @@ impl MainWindow {
         stack.set_hexpand(true);
         stack.set_vexpand(true);
 
-        let tools = tools::all(&window);
+        let tools = tools::all(&window, config.clone());
         let names: Rc<Vec<&'static str>> = Rc::new(tools.iter().map(|t| t.name()).collect());
         let mut first_row = None;
-        let mut tool_action: Option<Rc<dyn Fn()>> = None;
+        let mut shortcuts: Vec<(&'static str, Rc<dyn Fn()>)> = Vec::new();
 
         for (i, tool) in tools.iter().enumerate() {
             let row = gtk4::ListBoxRow::new();
@@ -74,8 +74,8 @@ impl MainWindow {
             if i == 0 {
                 first_row = Some(row);
             }
-            if tool_action.is_none() {
-                tool_action = tool.action();
+            if let Some(shortcut) = tool.shortcut() {
+                shortcuts.push(shortcut);
             }
         }
 
@@ -134,6 +134,16 @@ impl MainWindow {
             })
         };
 
+        // Expose tool shortcuts as GApplication actions so CLI / desktop
+        // keybindings (`rtool --screenshot`) can trigger them in this instance.
+        for (id, action) in &shortcuts {
+            let action_name = id.replace('_', "-");
+            let simple = gtk4::gio::SimpleAction::new(&action_name, None);
+            let action = action.clone();
+            simple.connect_activate(move |_, _| action());
+            app.add_action(&simple);
+        }
+
         // Bottom-most Settings footer (rmux style).
         let footer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         footer.add_css_class("sidebar-footer");
@@ -170,13 +180,26 @@ impl MainWindow {
         window.set_content(Some(&root));
 
         // In-app shortcut engine (capture phase, like rmux): the configured
-        // shortcut triggers the Color Picker action from the focused tool.
-        if let Some(action) = tool_action {
+        // shortcuts trigger each tool's action from the focused tool.
+        if !shortcuts.is_empty() {
             let config = config.clone();
             let controller = gtk4::EventControllerKey::new();
             controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
             controller.connect_key_pressed(move |_, keyval, _, state| {
-                if config::matches_shortcut(&config.borrow().shortcuts.pick_color, keyval, state) {
+                let action = {
+                    let cfg = config.borrow();
+                    shortcuts
+                        .iter()
+                        .find_map(|(id, action)| {
+                            let shortcut = match *id {
+                                "pick_color" => cfg.shortcuts.pick_color.as_str(),
+                                "screenshot" => cfg.shortcuts.screenshot.as_str(),
+                                _ => return None,
+                            };
+                            config::matches_shortcut(shortcut, keyval, state).then(|| action.clone())
+                        })
+                };
+                if let Some(action) = action {
                     action();
                     glib::Propagation::Stop
                 } else {

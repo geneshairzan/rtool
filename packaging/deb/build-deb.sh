@@ -3,7 +3,7 @@
 #   ./packaging/deb/build-deb.sh [version] [arch]
 set -euo pipefail
 
-VERSION="${1:-0.4.2}"
+VERSION="${1:-0.5.0}"
 ARCH="${2:-amd64}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="$ROOT/app/target/deb-stage"
@@ -30,6 +30,8 @@ install -m 0644 "$ROOT/data/org.rtool.App.metainfo.xml" "$PKG/usr/share/metainfo
 install -m 0644 "$ROOT/data/icons/rtool.svg" "$PKG/usr/share/icons/hicolor/scalable/apps/rtool.svg"
 install -m 0644 "$ROOT/data/icons/hicolor/scalable/actions/rtool-picker-symbolic.svg" \
   "$PKG/usr/share/icons/hicolor/scalable/actions/rtool-picker-symbolic.svg"
+install -m 0644 "$ROOT/data/icons/hicolor/scalable/actions/rtool-screenshot-symbolic.svg" \
+  "$PKG/usr/share/icons/hicolor/scalable/actions/rtool-screenshot-symbolic.svg"
 
 dpkg-deb --root-owner-group --build "$PKG"
 echo "Built: $PKG.deb"

@@ -1,5 +1,6 @@
 //! rtool — a native Linux toolbox. First tool: the color picker.
 
+mod annotate;
 mod color;
 mod config;
 mod portal;
@@ -18,6 +19,7 @@ use gtk4::prelude::*;
 fn main() {
     let app = libadwaita::Application::builder()
         .application_id("org.rtool.App")
+        .flags(gtk4::gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
 
     app.connect_startup(|_| {
@@ -56,12 +58,37 @@ fn main() {
         // over a std channel drained by a poller in MainWindow. If no
         // StatusNotifier host exists, the app still runs without it.
         let (tray_tx, tray_rx) = std::sync::mpsc::channel();
-        if let Err(e) = crate::tray::RtoolTray::spawn(tray_tx) {
-            eprintln!("rtool: top-bar indicator unavailable: {e}");
-        }
+        crate::tray::RtoolTray::spawn(tray_tx);
 
         let win = window::MainWindow::new(app, config, tray_rx);
         win.present();
+    });
+
+    // CLI entry for desktop keybindings: `rtool --screenshot` (or `-s`)
+    // triggers capture in the running instance (or starts one) without
+    // bringing the main window forward. Also accepts `--pick-color`.
+    app.connect_command_line(|app, cmd| {
+        let args: Vec<String> = cmd
+            .arguments()
+            .iter()
+            .skip(1)
+            .map(|s| s.to_string_lossy().to_string())
+            .collect();
+        let mut actions: Vec<&str> = Vec::new();
+        for arg in &args {
+            match arg.as_str() {
+                "--screenshot" | "-s" | "screenshot" | "capture" => actions.push("screenshot"),
+                "--pick-color" | "-c" | "pick-color" | "pick_color" => actions.push("pick-color"),
+                _ => {}
+            }
+        }
+        if actions.is_empty() || app.windows().is_empty() {
+            app.activate();
+        }
+        for action in actions {
+            let _ = app.activate_action(action, None);
+        }
+        glib::ExitCode::SUCCESS
     });
 
     app.run();

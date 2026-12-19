@@ -18,10 +18,15 @@ Color picker first, more tools to come. Pure Rust, GTK4.
 |---|---|
 | Color Picker | Pick any color on screen (Wayland portal, no root) and copy it in five formats |
 | Formats | HEX, RGB, HSL, HSV and CMYK with one-click copy to the clipboard |
+| Screenshot | Capture a region or the full screen via the XDG portal, with optional delay (0/3/5/10 s) |
+| After capture | Open editor, copy straight to clipboard, or save directly to the configured folder |
+| Annotation editor | Pencil, marker, line, arrow, box, ellipse, text, sticker, blur, pixelate, invert, crop, grab color |
+| Editor actions | Color palette + custom color, size control, undo/redo, copy, save, save as, pin, Imgur upload, open folder |
+| Save folder | Configurable; defaults to `~/Pictures/Screenshots` (`rtool-YYYYMMDD-HHMMSS.png`) |
 | Tool sidebar | Ready for more tools — each tool is one file behind a shared `Tool` trait |
 | Top-bar indicator | Close hides to the Ubuntu top bar, the app keeps running |
 | Settings | Left-panel footer opens a two-column settings modal (Shortcuts, About rtool) |
-| Shortcuts | Configurable Color Picker shortcut, default `Ctrl+Shift+Alt+C` (while rtool is open) |
+| Shortcuts | Configurable Color Picker (`Ctrl+Shift+Alt+C`) and Screenshot (`Ctrl+Shift+P`) shortcuts; `rtool --screenshot` works from a desktop keybinding too |
 | Updates | "Check for Updates" in Settings → About installs new releases via `pkexec` |
 
 A sibling of [rmux](https://github.com/geneshairzan/rmux) — the native Linux
@@ -34,14 +39,14 @@ terminal — sharing the same Rust + GTK4 stack and update mechanism.
 Download the latest `.deb` from [GitHub Releases](https://github.com/geneshairzan/rtool/releases/latest), then:
 
 ```bash
-curl -LO https://github.com/geneshairzan/rtool/releases/download/v0.4.2/rtool_0.4.2_amd64.deb
-sudo apt install -y ./rtool_0.4.2_amd64.deb
+curl -LO https://github.com/geneshairzan/rtool/releases/download/v0.5.0/rtool_0.5.0_amd64.deb
+sudo apt install -y ./rtool_0.5.0_amd64.deb
 ```
 
 Build the package from source:
 
 ```bash
-./packaging/deb/build-deb.sh 0.4.2 amd64
+./packaging/deb/build-deb.sh 0.5.0 amd64
 ```
 
 ### From source
@@ -69,9 +74,11 @@ app/src/
 ├── style.rs      # Dark "Antigravity" CSS shared with rmux
 ├── tools/
 │   ├── mod.rs        # Tool trait + registry
-│   └── color_picker.rs  # Color Picker tool (swatch, formats, copy, pick action)
+│   ├── color_picker.rs  # Color Picker tool (swatch, formats, copy, pick action)
+│   └── screenshot.rs    # Screenshot capture tool + annotation editor window
+├── annotate.rs   # Pure cairo image ops: strokes, blur/pixelate/invert/crop (unit-tested)
 ├── color.rs      # Color math (HEX/RGB/HSL/HSV/CMYK), unit-tested
-├── portal.rs     # XDG desktop portal PickColor client
+├── portal.rs     # XDG desktop portal PickColor + Screenshot client
 ├── tray.rs       # Top-bar indicator (StatusNotifierItem)
 └── updater.rs    # Update check, deb install and relaunch
 ```
@@ -83,10 +90,24 @@ Settings are stored at `~/.config/rtool/config.json`:
 ```json
 {
   "shortcuts": {
-    "pick_color": "Ctrl+Shift+Alt+C"
+    "pick_color": "Ctrl+Shift+Alt+C",
+    "screenshot": "Ctrl+Shift+P"
+  },
+  "screenshot": {
+    "save_dir": "",
+    "imgur_client_id": ""
   }
 }
 ```
+
+`screenshot.save_dir` defaults to `~/Pictures/Screenshots` when empty (also selectable from
+the Screenshot tool). `screenshot.imgur_client_id` is only needed for the editor's Imgur
+Upload button.
+
+For a system-wide shortcut on GNOME, bind a custom keyboard shortcut to
+`rtool --screenshot` (the running tray instance captures immediately without
+opening the main window). Area selection is rtool's own fullscreen overlay
+(drag to select, double-click or Enter to confirm, Esc to cancel).
 
 ## License
 

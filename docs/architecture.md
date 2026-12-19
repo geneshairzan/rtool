@@ -11,19 +11,27 @@ app/src/
 ├── style.rs     # Dark "Antigravity" CSS shared with rmux
 ├── tools/
 │   ├── mod.rs   # Tool trait + registry
-│   └── color_picker.rs  # Color Picker tool (swatch, formats, copy, pick action)
+│   ├── color_picker.rs  # Color Picker tool (swatch, formats, copy, pick action)
+│   └── screenshot.rs    # Portal screenshot capture + annotation editor window
+├── annotate.rs  # Pure cairo image ops (strokes, blur, pixelate, invert, crop) unit-tested
 ├── color.rs     # Pure color math (no GTK), unit-tested
-├── portal.rs    # XDG desktop portal PickColor client (zbus)
+├── portal.rs    # XDG desktop portal PickColor + Screenshot client (zbus)
 ├── tray.rs      # Top-bar indicator (StatusNotifierItem via ksni)
 └── updater.rs   # GitHub release check + deb install + relaunch
 ```
 
 ## Design
 
-- **Tools** are decoupled behind the `Tool` trait (`name`, `icon`, `view`, optional `action`).
-  The window only knows the registry in `tools::all()`; a new tool is one file
-  plus one line in the registry. The Color Picker's `action` is what the shortcut
-  engine triggers.
+- **Tools** are decoupled behind the `Tool` trait (`name`, `icon`, `view`, optional
+  `shortcut` id + action). The window only knows the registry in `tools::all()`; a new
+  tool is one file plus one line in the registry. Each tool's shortcut action is what
+  the window's shortcut engine triggers.
+- **Screenshot capture** uses `org.freedesktop.portal.Screenshot.Screenshot` (interactive
+  region selector or full screen). The editor works on a cairo `ImageSurface` history
+  stack (undo/redo), with pure image operations in `annotate.rs`. Blur/pixelate/invert/crop
+  are applied to the selected rectangle; strokes are vector-rendered into the surface on
+  release. Pin opens a separate window (Wayland exposes no keep-above API in GTK4).
+  Imgur upload shells out to `curl` and needs `screenshot.imgur_client_id` in config.
 - **Color math is pure** (`color.rs`) so the conversions are testable headless.
 - **Screen picking goes through the portal** (`portal.rs`). On Wayland the
   compositor owns the pixels, so `org.freedesktop.portal.Screenshot.PickColor`

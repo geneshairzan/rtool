@@ -220,4 +220,50 @@ headerbar {
 .antigravity-reset-btn:hover {
     color: #ffffff;
 }
+
+/* Screenshot editor */
+.screenshot-toolbar {
+    background-color: #181920;
+    border: 1px solid #232530;
+    border-radius: 8px;
+}
+
+.screenshot-tool-btn {
+    font-size: 11.5px;
+    padding: 4px 8px;
+}
+
+.screenshot-tool-active {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+.screenshot-tool-active:hover {
+    background-color: #1d4ed8;
+}
+
+.screenshot-swatch-btn {
+    padding: 2px;
+    min-width: 22px;
+    min-height: 22px;
+    border: 1px solid #2c2f3c;
+    border-radius: 4px;
+}
+
+/* Fullscreen area selector */
+.region-hint {
+    background-color: rgba(18, 19, 24, 0.9);
+    color: #f0f1f5;
+    padding: 8px 16px;
+    border: 1px solid #2c2f3c;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.region-actions {
+    background-color: rgba(18, 19, 24, 0.9);
+    padding: 8px 10px;
+    border: 1px solid #2c2f3c;
+    border-radius: 10px;
+}
 "#;

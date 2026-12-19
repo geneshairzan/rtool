@@ -30,8 +30,8 @@ impl Tool for ColorPickerTool {
         self.view.clone()
     }
 
-    fn action(&self) -> Option<Rc<dyn Fn()>> {
-        Some(self.action.clone())
+    fn shortcut(&self) -> Option<(&'static str, Rc<dyn Fn()>)> {
+        Some(("pick_color", self.action.clone()))
     }
 }
 

@@ -22,8 +22,26 @@ pub struct RtoolTray {
 }
 
 impl RtoolTray {
-    pub fn spawn(actions: Sender<TrayAction>) -> Result<(), ksni::Error> {
-        Self { actions }.spawn().map(|_| ())
+    /// Register the top-bar indicator, retrying until a StatusNotifierWatcher
+    /// is available. GNOME's appindicator extension can lag behind startup or
+    /// briefly disappear, and a one-shot failure would leave a close-to-tray
+    /// window with no way to restore it.
+    pub fn spawn(actions: Sender<TrayAction>) {
+        std::thread::spawn(move || {
+            let mut logged = false;
+            loop {
+                match (Self { actions: actions.clone() }).spawn() {
+                    Ok(_) => break,
+                    Err(e) => {
+                        if !logged {
+                            eprintln!("rtool: waiting for top-bar indicator watcher: {e}");
+                            logged = true;
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                    }
+                }
+            }
+        });
     }
 }
 

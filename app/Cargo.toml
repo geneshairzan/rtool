@@ -1,6 +1,6 @@
 [package]
 name = "rtool"
-version = "0.4.2"
+version = "0.5.0"
 edition = "2021"
 authors = ["rtool Team"]
 description = "rtool — a native Linux toolbox: color picker and more"
@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 gtk4 = { version = "0.11", features = ["v4_12"] }
+cairo-rs = { version = "0.22", features = ["png"] }
 libadwaita = "0.9"
 glib = "0.22"
 zbus = "5"

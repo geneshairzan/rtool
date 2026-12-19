@@ -94,37 +94,87 @@ pub fn show_settings(
     let sc_card = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     sc_card.add_css_class("antigravity-card");
 
-    let row_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
-    row_box.add_css_class("antigravity-card-row");
-    row_box.set_margin_start(16);
-    row_box.set_margin_end(16);
-    row_box.set_margin_top(12);
-    row_box.set_margin_bottom(12);
+    let editing: Rc<Cell<Option<&'static str>>> = Rc::new(Cell::new(None));
+    let rows: Rc<RefCell<Vec<(&'static str, gtk4::Label, gtk4::Button)>>> =
+        Rc::new(RefCell::new(Vec::new()));
 
-    let text_vbox = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
-    text_vbox.set_hexpand(true);
-    let t_lbl = gtk4::Label::new(Some("Color Picker"));
-    t_lbl.add_css_class("antigravity-row-title");
-    t_lbl.set_halign(gtk4::Align::Start);
-    text_vbox.append(&t_lbl);
-    let d_lbl = gtk4::Label::new(Some("Pick a color from anywhere on screen"));
-    d_lbl.add_css_class("antigravity-row-desc");
-    d_lbl.set_halign(gtk4::Align::Start);
-    text_vbox.append(&d_lbl);
-    row_box.append(&text_vbox);
+    for (i, (id, title, desc_text)) in [
+        ("pick_color", "Color Picker", "Pick a color from anywhere on screen"),
+        ("screenshot", "Screenshot", "Capture a region of the screen for annotation"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if i > 0 {
+            let sep = gtk4::Separator::new(gtk4::Orientation::Horizontal);
+            sep.add_css_class("antigravity-card-sep");
+            sc_card.append(&sep);
+        }
+        let row_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
+        row_box.add_css_class("antigravity-card-row");
+        row_box.set_margin_start(16);
+        row_box.set_margin_end(16);
+        row_box.set_margin_top(12);
+        row_box.set_margin_bottom(12);
 
-    let badge = gtk4::Label::new(Some(&config.borrow().shortcuts.pick_color));
-    badge.add_css_class("antigravity-key-badge");
-    row_box.append(&badge);
+        let text_vbox = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+        text_vbox.set_hexpand(true);
+        let t_lbl = gtk4::Label::new(Some(title));
+        t_lbl.add_css_class("antigravity-row-title");
+        t_lbl.set_halign(gtk4::Align::Start);
+        text_vbox.append(&t_lbl);
+        let d_lbl = gtk4::Label::new(Some(desc_text));
+        d_lbl.add_css_class("antigravity-row-desc");
+        d_lbl.set_halign(gtk4::Align::Start);
+        text_vbox.append(&d_lbl);
+        row_box.append(&text_vbox);
 
-    let btn_edit = gtk4::Button::with_label("Edit");
-    btn_edit.add_css_class("flat");
-    btn_edit.add_css_class("antigravity-edit-btn");
-    row_box.append(&btn_edit);
-    sc_card.append(&row_box);
+        let current = {
+            let cfg = config.borrow();
+            match id {
+                "pick_color" => cfg.shortcuts.pick_color.clone(),
+                _ => cfg.shortcuts.screenshot.clone(),
+            }
+        };
+        let badge = gtk4::Label::new(Some(&current));
+        badge.add_css_class("antigravity-key-badge");
+        row_box.append(&badge);
+
+        let btn_edit = gtk4::Button::with_label("Edit");
+        btn_edit.add_css_class("flat");
+        btn_edit.add_css_class("antigravity-edit-btn");
+        row_box.append(&btn_edit);
+        sc_card.append(&row_box);
+
+        {
+            let editing = editing.clone();
+            let rows = rows.clone();
+            let config = config.clone();
+            let badge_c = badge.clone();
+            btn_edit.connect_clicked(move |b| {
+                if editing.get() == Some(id) {
+                    editing.set(None);
+                    b.set_label("Edit");
+                    b.remove_css_class("active-edit");
+                    refresh_shortcut_rows(&rows, &config);
+                } else {
+                    editing.set(Some(id));
+                    for (_, _, row_btn) in rows.borrow().iter() {
+                        row_btn.set_label("Edit");
+                        row_btn.remove_css_class("active-edit");
+                    }
+                    refresh_shortcut_rows(&rows, &config);
+                    b.set_label("Press keys…");
+                    b.add_css_class("active-edit");
+                    badge_c.set_text("…");
+                }
+            });
+        }
+        rows.borrow_mut().push((id, badge.clone(), btn_edit));
+    }
     page_shortcuts.append(&sc_card);
 
-    let sc_status = gtk4::Label::new(Some("Default: Ctrl+Shift+Alt+C"));
+    let sc_status = gtk4::Label::new(Some("Defaults: Ctrl+Shift+Alt+C (Color Picker), Ctrl+Shift+P (Screenshot)"));
     sc_status.add_css_class("antigravity-row-desc");
     sc_status.set_halign(gtk4::Align::Start);
     sc_status.set_wrap(true);
@@ -141,37 +191,17 @@ pub fn show_settings(
     stack.add_named(&page_shortcuts, Some("shortcuts"));
 
     // Shortcut capture: Escape cancels, modifier-only keys are ignored.
-    let editing = Rc::new(Cell::new(false));
-    {
-        let editing = editing.clone();
-        let badge = badge.clone();
-        let btn_edit = btn_edit.clone();
-        btn_edit.connect_clicked(move |b| {
-            if editing.get() {
-                editing.set(false);
-                b.set_label("Edit");
-                b.remove_css_class("active-edit");
-            } else {
-                editing.set(true);
-                b.set_label("Press keys…");
-                b.add_css_class("active-edit");
-                badge.set_text("…");
-            }
-        });
-    }
-
     let key_controller = gtk4::EventControllerKey::new();
     key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
     {
         let editing = editing.clone();
         let config = config.clone();
-        let badge = badge.clone();
-        let btn_edit = btn_edit.clone();
+        let rows = rows.clone();
         let sc_status = sc_status.clone();
         key_controller.connect_key_pressed(move |_, keyval, _, state| {
-            if !editing.get() {
+            let Some(target) = editing.get() else {
                 return glib::Propagation::Proceed;
-            }
+            };
             let key = keyval.to_lower();
             if matches!(
                 key,
@@ -187,10 +217,8 @@ pub fn show_settings(
                 return glib::Propagation::Proceed;
             }
             if key == gtk4::gdk::Key::Escape {
-                editing.set(false);
-                btn_edit.set_label("Edit");
-                btn_edit.remove_css_class("active-edit");
-                badge.set_text(&config.borrow().shortcuts.pick_color);
+                editing.set(None);
+                refresh_shortcut_rows(&rows, &config);
                 return glib::Propagation::Stop;
             }
 
@@ -225,14 +253,22 @@ pub fn show_settings(
 
             {
                 let mut cfg = config.borrow_mut();
-                cfg.shortcuts.pick_color = shortcut.clone();
+                match target {
+                    "pick_color" => cfg.shortcuts.pick_color = shortcut.clone(),
+                    "screenshot" => cfg.shortcuts.screenshot = shortcut.clone(),
+                    _ => {}
+                }
                 cfg.save();
             }
-            badge.set_text(&shortcut);
-            btn_edit.set_label("Edit");
-            btn_edit.remove_css_class("active-edit");
-            sc_status.set_text(&format!("Saved. Press {shortcut} while rtool is open to pick a color."));
-            editing.set(false);
+            refresh_shortcut_rows(&rows, &config);
+            sc_status.set_text(&format!(
+                "Saved. Press {shortcut} while rtool is open to run {}.",
+                match target {
+                    "pick_color" => "the Color Picker",
+                    _ => "the Screenshot tool",
+                }
+            ));
+            editing.set(None);
             glib::Propagation::Stop
         });
     }
@@ -240,8 +276,7 @@ pub fn show_settings(
 
     {
         let config = config.clone();
-        let badge = badge.clone();
-        let btn_edit = btn_edit.clone();
+        let rows = rows.clone();
         let editing = editing.clone();
         let sc_status = sc_status.clone();
         btn_reset.connect_clicked(move |_| {
@@ -251,11 +286,9 @@ pub fn show_settings(
                 cfg.shortcuts = default.clone();
                 cfg.save();
             }
-            editing.set(false);
-            btn_edit.set_label("Edit");
-            btn_edit.remove_css_class("active-edit");
-            badge.set_text(&default.pick_color);
-            sc_status.set_text("Reset to default: Ctrl+Shift+Alt+C");
+            editing.set(None);
+            refresh_shortcut_rows(&rows, &config);
+            sc_status.set_text("Reset to defaults: Ctrl+Shift+Alt+C (Color Picker), Ctrl+Shift+P (Screenshot)");
         });
     }
 
@@ -471,4 +504,20 @@ pub fn show_settings(
     dialog.set_child(Some(&main_box));
     dialog.present();
     dialog
+}
+
+fn refresh_shortcut_rows(
+    rows: &Rc<RefCell<Vec<(&'static str, gtk4::Label, gtk4::Button)>>>,
+    config: &Rc<RefCell<AppConfig>>,
+) {
+    let cfg = config.borrow();
+    for (id, badge, btn) in rows.borrow().iter() {
+        let value = match *id {
+            "pick_color" => &cfg.shortcuts.pick_color,
+            _ => &cfg.shortcuts.screenshot,
+        };
+        badge.set_text(value);
+        btn.set_label("Edit");
+        btn.remove_css_class("active-edit");
+    }
 }

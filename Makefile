@@ -28,6 +28,7 @@ install-user: build
 	install -m 0644 data/org.rtool.App.desktop $(APPDIR)/org.rtool.App.desktop
 	install -m 0644 data/icons/rtool.svg $(ICONDIR)/rtool.svg
 	install -m 0644 data/icons/hicolor/scalable/actions/rtool-picker-symbolic.svg $(ACTIONDIR)/rtool-picker-symbolic.svg
+	install -m 0644 data/icons/hicolor/scalable/actions/rtool-screenshot-symbolic.svg $(ACTIONDIR)/rtool-screenshot-symbolic.svg
 	update-desktop-database $(APPDIR) 2>/dev/null || true
 	gtk-update-icon-cache $(DATADIR)/icons/hicolor 2>/dev/null || true
 	@echo "rtool installed to $(BINDIR)/rtool"
