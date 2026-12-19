@@ -1,0 +1,20 @@
+[package]
+name = "toolbox"
+version = "0.1.0"
+edition = "2021"
+authors = ["Toolbox Team"]
+description = "Native Linux toolbox: color picker and more"
+default-run = "toolbox"
+
+[[bin]]
+name = "toolbox"
+path = "src/main.rs"
+
+[dependencies]
+gtk4 = { version = "0.11", features = ["v4_12"] }
+libadwaita = "0.9"
+glib = "0.22"
+zbus = "5"
+
+[profile.release]
+lto = true

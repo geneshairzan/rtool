@@ -1,0 +1,21 @@
+# Rust build artifacts
+/target
+app/target
+
+# IDE & editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.bak
+
+# Logs and dumps
+*.log
+core
+core.*
+vgcore.*
+
+# OS files
+.DS_Store
+Thumbs.db

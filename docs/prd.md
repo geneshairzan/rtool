@@ -1,0 +1,60 @@
+# Product Requirements Document (PRD)
+## Native Linux Toolbox — Color Picker (first tool)
+
+**Status:** Draft v0.1
+**Platform:** Ubuntu 26.04 LTS (Wayland)
+**Category:** Native Linux desktop application
+**Language:** Rust (GTK4 + libadwaita)
+
+---
+
+## 1. Overview
+
+A small, fast, native Linux **toolbox**: a single window hosting a sidebar of
+small utilities. The first utility is a **screen color picker**, modelled on
+PowerToys Color Picker: sample a color from anywhere on screen and copy it in
+several formats.
+
+## 2. Goals
+
+- Native GTK4/libadwaita UI, no webview.
+- Pick a color from the whole screen on Wayland without root.
+- Show and copy HEX, RGB, HSL, HSV, CMYK.
+- A tool sidebar so more utilities can be added without touching existing tools.
+
+## 3. Non-goals (MVP)
+
+- Global activation shortcut (Win+Shift+C equivalent) — needs the
+  GlobalShortcuts portal; later.
+- Color-name lookup, history, editor, palette.
+- Tray / top-bar indicator.
+- Windows and macOS.
+
+## 4. Lifecycle rule
+
+> The window **never closes except via the header-bar close button.**
+
+Picking a color, switching tools, or a portal error must never terminate the
+process. The close button is the single, explicit quit path.
+
+## 5. Functional requirements (Color Picker)
+
+| ID | Requirement |
+|---|---|
+| F-01 | Sample a color from anywhere on screen via the XDG desktop portal |
+| F-02 | Show the picked color as a large swatch |
+| F-03 | Display HEX, RGB, HSL, HSV, CMYK values |
+| F-04 | Copy any format to the clipboard in one click |
+| F-05 | Cancel with Esc returns to the previous state |
+| F-06 | Fail gracefully (message, no crash) when the portal is unavailable |
+
+## 6. Future tools
+
+Candidates only — each lands as a new `Tool` implementation:
+
+- Color contrast checker
+- Screen ruler
+- Unit / timestamp converters
+- Regex tester
+
+None of these block the Color Picker MVP.

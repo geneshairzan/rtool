@@ -1,0 +1,157 @@
+//! Color Picker tool: sample a color from anywhere on the screen via the
+//! desktop portal, show it as a swatch, and copy it in several formats.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use gtk4::prelude::*;
+
+use super::Tool;
+use crate::color::Rgb;
+use crate::portal::{self, PickResult};
+
+pub struct ColorPickerTool {
+    view: gtk4::Widget,
+}
+
+impl Tool for ColorPickerTool {
+    fn name(&self) -> &'static str {
+        "Color Picker"
+    }
+
+    fn icon(&self) -> &'static str {
+        "color-select-symbolic"
+    }
+
+    fn view(&self) -> gtk4::Widget {
+        self.view.clone()
+    }
+}
+
+impl ColorPickerTool {
+    pub fn new() -> Self {
+        let root = gtk4::Box::new(gtk4::Orientation::Vertical, 16);
+        root.set_margin_top(16);
+        root.set_margin_bottom(16);
+        root.set_margin_start(16);
+        root.set_margin_end(16);
+        root.set_valign(gtk4::Align::Start);
+
+        // Color swatch (redrawn on each pick).
+        let current: Rc<Cell<(f64, f64, f64)>> = Rc::new(Cell::new((0.0, 0.0, 0.0)));
+        let swatch = gtk4::DrawingArea::new();
+        swatch.set_size_request(-1, 140);
+        swatch.set_hexpand(true);
+        {
+            let current = current.clone();
+            swatch.set_draw_func(move |_, cr, w, h| {
+                let (r, g, b) = current.get();
+                cr.set_source_rgb(r, g, b);
+                cr.rectangle(0.0, 0.0, w as f64, h as f64);
+                cr.fill().expect("swatch fill");
+            });
+        }
+
+        let pick = gtk4::Button::with_label("Pick a color");
+        pick.add_css_class("suggested-action");
+        pick.set_halign(gtk4::Align::Start);
+
+        let status = gtk4::Label::new(Some("Pick a color from anywhere on your screen"));
+        status.set_xalign(0.0);
+        status.set_wrap(true);
+
+        // Format rows: [name] [value] [copy]. Value labels are updated on pick.
+        let grid = gtk4::Grid::new();
+        grid.set_column_spacing(12);
+        grid.set_row_spacing(8);
+        grid.set_halign(gtk4::Align::Start);
+
+        let mut value_labels = Vec::new();
+        for (i, (name, value)) in Rgb::new(0.0, 0.0, 0.0).formats().iter().enumerate() {
+            let name_label = gtk4::Label::new(Some(name));
+            name_label.add_css_class("dim-label");
+            name_label.set_halign(gtk4::Align::Start);
+
+            let value_label = gtk4::Label::new(Some(value));
+            value_label.set_selectable(true);
+            value_label.add_css_class("monospace");
+            value_label.set_xalign(0.0);
+            value_label.set_hexpand(true);
+
+            let copy = gtk4::Button::from_icon_name("edit-copy-symbolic");
+            copy.set_tooltip_text(Some("Copy"));
+            copy.set_halign(gtk4::Align::End);
+            {
+                let value_label = value_label.clone();
+                copy.connect_clicked(move |btn| {
+                    btn.clipboard().set_text(value_label.text().as_str());
+                });
+            }
+
+            grid.attach(&name_label, 0, i as i32, 1, 1);
+            grid.attach(&value_label, 1, i as i32, 1, 1);
+            grid.attach(&copy, 2, i as i32, 1, 1);
+            value_labels.push(value_label);
+        }
+
+        let update: Rc<dyn Fn(Rgb)> = {
+            let current = current.clone();
+            let swatch = swatch.clone();
+            Rc::new(move |c: Rgb| {
+                current.set((c.r, c.g, c.b));
+                for (label, (_, value)) in value_labels.iter().zip(c.formats().iter()) {
+                    label.set_text(value);
+                }
+                swatch.queue_draw();
+            })
+        };
+
+        // Pick flow: worker thread blocks on the portal, result drains on the
+        // GTK loop. The window stays up; only the header-bar close quits.
+        let (tx, rx) = mpsc::channel::<Result<PickResult, portal::PickError>>();
+        {
+            let tx = tx.clone();
+            let status = status.clone();
+            let pick = pick.clone();
+            pick.clone().connect_clicked(move |_| {
+                pick.set_sensitive(false);
+                status.set_text("Picking… press Esc to cancel");
+                let tx = tx.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(portal::pick_color());
+                });
+            });
+        }
+
+        {
+            let update = update.clone();
+            let status = status.clone();
+            let pick = pick.clone();
+            glib::timeout_add_local(Duration::from_millis(50), move || {
+                while let Ok(result) = rx.try_recv() {
+                    pick.set_sensitive(true);
+                    match result {
+                        Ok(PickResult::Color(c)) => {
+                            update(c);
+                            status.set_text(&format!("Picked {} — copy a format below", c.hex()));
+                        }
+                        Ok(PickResult::Cancelled) => status.set_text("Cancelled"),
+                        Err(e) => status.set_text(&format!("Pick failed: {e}")),
+                    }
+                }
+                glib::ControlFlow::Continue
+            });
+        }
+
+        root.append(&swatch);
+        root.append(&pick);
+        root.append(&status);
+        root.append(&grid);
+
+        Self {
+            view: root.upcast(),
+        }
+    }
+}
