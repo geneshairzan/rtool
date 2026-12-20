@@ -3,7 +3,7 @@
 #   ./packaging/deb/build-deb.sh [version] [arch]
 set -euo pipefail
 
-VERSION="${1:-0.5.0}"
+VERSION="${1:-0.5.1}"
 ARCH="${2:-amd64}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="$ROOT/app/target/deb-stage"

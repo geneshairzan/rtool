@@ -18,14 +18,14 @@ Color picker first, more tools to come. Pure Rust, GTK4.
 |---|---|
 | Color Picker | Pick any color on screen (Wayland portal, no root) and copy it in five formats |
 | Formats | HEX, RGB, HSL, HSV and CMYK with one-click copy to the clipboard |
-| Screenshot | Capture a region or the full screen via the XDG portal, with optional delay (0/3/5/10 s) |
+| Screenshot | Flash-free region/full-screen capture via Mutter ScreenCast on GNOME Wayland (XDG portal fallback), with optional delay (0/3/5/10 s) |
 | After capture | Open editor, copy straight to clipboard, or save directly to the configured folder |
-| Annotation editor | Pencil, marker, line, arrow, box, ellipse, text, sticker, blur, pixelate, invert, crop, grab color |
-| Editor actions | Color palette + custom color, size control, undo/redo, copy, save, save as, pin, Imgur upload, open folder |
+| Annotation editor | Configurable top toolbar (Settings → Editor); defaults: pencil, marker, arrow, box, text, blur, crop |
+| Editor actions | Copy (Enter), Save As, undo/redo shortcuts, color palette + custom color, size control |
 | Save folder | Configurable; defaults to `~/Pictures/Screenshots` (`rtool-YYYYMMDD-HHMMSS.png`) |
 | Tool sidebar | Ready for more tools — each tool is one file behind a shared `Tool` trait |
 | Top-bar indicator | Close hides to the Ubuntu top bar, the app keeps running |
-| Settings | Left-panel footer opens a two-column settings modal (Shortcuts, About rtool) |
+| Settings | Left-panel footer opens a two-column settings modal (Shortcuts, Editor toolbar, About rtool) |
 | Shortcuts | Configurable Color Picker (`Ctrl+Shift+Alt+C`) and Screenshot (`Ctrl+Shift+P`) shortcuts; `rtool --screenshot` works from a desktop keybinding too |
 | Updates | "Check for Updates" in Settings → About installs new releases via `pkexec` |
 
@@ -39,14 +39,14 @@ terminal — sharing the same Rust + GTK4 stack and update mechanism.
 Download the latest `.deb` from [GitHub Releases](https://github.com/geneshairzan/rtool/releases/latest), then:
 
 ```bash
-curl -LO https://github.com/geneshairzan/rtool/releases/download/v0.5.0/rtool_0.5.0_amd64.deb
-sudo apt install -y ./rtool_0.5.0_amd64.deb
+curl -LO https://github.com/geneshairzan/rtool/releases/download/v0.5.1/rtool_0.5.1_amd64.deb
+sudo apt install -y ./rtool_0.5.1_amd64.deb
 ```
 
 Build the package from source:
 
 ```bash
-./packaging/deb/build-deb.sh 0.5.0 amd64
+./packaging/deb/build-deb.sh 0.5.1 amd64
 ```
 
 ### From source
@@ -101,8 +101,7 @@ Settings are stored at `~/.config/rtool/config.json`:
 ```
 
 `screenshot.save_dir` defaults to `~/Pictures/Screenshots` when empty (also selectable from
-the Screenshot tool). `screenshot.imgur_client_id` is only needed for the editor's Imgur
-Upload button.
+the Screenshot tool). `editor_tools` controls which tools appear in the editor toolbar.
 
 For a system-wide shortcut on GNOME, bind a custom keyboard shortcut to
 `rtool --screenshot` (the running tray instance captures immediately without

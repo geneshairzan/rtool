@@ -12,7 +12,7 @@ use gtk4::prelude::*;
 
 use super::Tool;
 use crate::annotate::{
-    blur_region, clone_surface, crop_surface, invert_region, load_png, pixelate_region,
+    blur_region, clone_surface, crop_surface, invert_region, load_png,
     render_stroke, sample_pixel, save_png, selection_rect, surface_to_png, Stroke, ToolKind,
 };
 use crate::color::Rgb;
@@ -20,7 +20,14 @@ use crate::config::AppConfig;
 use crate::portal;
 
 const MAX_HISTORY: usize = 20;
-const STICKERS: [&str; 6] = ["★", "✓", "✗", "♥", "!", "?"];
+
+type CaptureResult = Result<Option<std::path::PathBuf>, portal::PickError>;
+
+enum CaptureEvent {
+    Result(bool, CaptureResult),
+    ShowWindow(mpsc::SyncSender<()>),
+    HideWindow(mpsc::SyncSender<()>),
+}
 
 pub struct ScreenshotTool {
     view: gtk4::Widget,
@@ -58,7 +65,7 @@ impl ScreenshotTool {
         root.set_valign(gtk4::Align::Start);
 
         let desc = gtk4::Label::new(Some(
-            "Capture a region or the whole screen, then annotate, copy, save, pin or upload it.",
+            "Capture a region or the whole screen, then annotate, copy or save it.",
         ));
         desc.set_xalign(0.0);
         desc.set_wrap(true);
@@ -186,8 +193,7 @@ impl ScreenshotTool {
             });
         }
 
-        type CaptureResult = Result<Option<std::path::PathBuf>, portal::PickError>;
-        let (tx, rx) = mpsc::channel::<(bool, CaptureResult)>();
+        let (tx, rx) = mpsc::channel::<CaptureEvent>();
         let capturing = Rc::new(Cell::new(false));
 
         let trigger: Rc<dyn Fn(bool)> = {
@@ -218,6 +224,20 @@ impl ScreenshotTool {
                 } else {
                     "Capturing the screen…"
                 });
+                let capture_target = {
+                    let display = gtk4::prelude::WidgetExt::display(&window);
+                    window
+                        .surface()
+                        .and_then(|surface| display.monitor_at_surface(&surface))
+                        .map(|monitor| {
+                            let g = monitor.geometry();
+                            portal::CaptureTarget {
+                                connector: monitor.connector().map(|c| c.to_string()),
+                                area: Some((g.x(), g.y(), g.width(), g.height())),
+                            }
+                        })
+                        .unwrap_or_default()
+                };
                 // Hide rtool first so it never ends up inside the screenshot.
                 window.set_visible(false);
                 let tx = tx.clone();
@@ -242,7 +262,8 @@ impl ScreenshotTool {
                         if delay_secs > 0 {
                             std::thread::sleep(Duration::from_secs(delay_secs));
                         }
-                        let _ = tx.send((select_area, portal::capture_screenshot()));
+                        let result = capture_with_permission(&tx, &capture_target);
+                        let _ = tx.send(CaptureEvent::Result(select_area, result));
                     });
                 });
             })
@@ -269,42 +290,63 @@ impl ScreenshotTool {
             let after_box = after_box.clone();
             let config = config.clone();
             glib::timeout_add_local(Duration::from_millis(50), move || {
-                while let Ok((select_area, result)) = rx.try_recv() {
-                    capturing.set(false);
-                    btn_area.set_sensitive(true);
-                    btn_full.set_sensitive(true);
-                    match result {
-                        Ok(Some(path)) => match load_png(&path) {
-                            Ok(surface) => {
-                                let mode = after_box.selected();
-                                if select_area {
-                                    let window_c = window.clone();
-                                    let status_c = status.clone();
-                                    let config_c = config.clone();
-                                    let on_capture: Rc<dyn Fn(gtk4::cairo::ImageSurface)> =
-                                        Rc::new(move |cropped| {
-                                            finish_capture(&window_c, cropped, mode, &config_c, &status_c);
-                                        });
-                                    open_region_selector(&window, surface, &status, on_capture);
-                                } else {
-                                    finish_capture(&window, surface, mode, &config, &status);
+                while let Ok(event) = rx.try_recv() {
+                    match event {
+                        CaptureEvent::ShowWindow(ack) => {
+                            window.set_visible(true);
+                            window.present();
+                            status.set_text("Allow rtool to take screenshots in the dialog…");
+                            let _ = ack.send(());
+                        }
+                        CaptureEvent::HideWindow(ack) => {
+                            window.set_visible(false);
+                            let _ = ack.send(());
+                        }
+                        CaptureEvent::Result(select_area, result) => {
+                            capturing.set(false);
+                            btn_area.set_sensitive(true);
+                            btn_full.set_sensitive(true);
+                            match result {
+                                Ok(Some(path)) => {
+                                    let is_temp = path.starts_with(std::env::temp_dir());
+                                    let loaded = load_png(&path);
+                                    if is_temp {
+                                        let _ = std::fs::remove_file(&path);
+                                    }
+                                    match loaded {
+                                    Ok(surface) => {
+                                        let mode = after_box.selected();
+                                        if select_area {
+                                            let window_c = window.clone();
+                                            let status_c = status.clone();
+                                            let config_c = config.clone();
+                                            let on_capture: Rc<dyn Fn(gtk4::cairo::ImageSurface)> =
+                                                Rc::new(move |cropped| {
+                                                    finish_capture(&window_c, cropped, mode, &config_c, &status_c);
+                                                });
+                                            open_region_selector(&window, surface, &status, on_capture);
+                                        } else {
+                                            finish_capture(&window, surface, mode, &config, &status);
+                                        }
+                                    }
+                                    Err(e) => {
+                                        window.set_visible(true);
+                                        window.present();
+                                        status.set_text(&format!("Could not load screenshot: {e}"));
+                                    }
+                                    }
+                                }
+                                Ok(None) => {
+                                    window.set_visible(true);
+                                    window.present();
+                                    status.set_text("Capture cancelled");
+                                }
+                                Err(e) => {
+                                    window.set_visible(true);
+                                    window.present();
+                                    status.set_text(&format!("Capture failed: {e}"));
                                 }
                             }
-                            Err(e) => {
-                                window.set_visible(true);
-                                window.present();
-                                status.set_text(&format!("Could not load screenshot: {e}"));
-                            }
-                        },
-                        Ok(None) => {
-                            window.set_visible(true);
-                            window.present();
-                            status.set_text("Capture cancelled");
-                        }
-                        Err(e) => {
-                            window.set_visible(true);
-                            window.present();
-                            status.set_text(&format!("Capture failed: {e}"));
                         }
                     }
                 }
@@ -317,6 +359,48 @@ impl ScreenshotTool {
             action,
         }
     }
+}
+
+/// First try a hidden capture (works once permission is stored). If the portal
+/// refuses, GNOME needs the focused app to show its permission dialog, so show
+/// rtool for the prompt, discard that frame, then capture hidden again.
+// shortcut: needs the primary instance launched under org.rtool.App (desktop,
+// autostart or tray); a fresh `rtool --screenshot` shortcut launch gets app id
+// "rtool" from its systemd scope and GNOME's focus check rejects the prompt,
+// upgrade if shortcut-only fresh launches must prompt.
+fn capture_with_permission(tx: &mpsc::Sender<CaptureEvent>, target: &portal::CaptureTarget) -> CaptureResult {
+    match portal::capture_screenshot(target) {
+        Err(e) if e.is_other() => {}
+        other => return other,
+    }
+
+    let (ack, wait) = mpsc::sync_channel(1);
+    if tx.send(CaptureEvent::ShowWindow(ack)).is_err() {
+        return Err(portal::PickError::new("capture cancelled"));
+    }
+    let _ = wait.recv_timeout(Duration::from_secs(5));
+    std::thread::sleep(Duration::from_millis(400));
+
+    match portal::capture_screenshot(target) {
+        Ok(Some(path)) => {
+            let _ = std::fs::remove_file(&path);
+        }
+        Ok(None) => return Ok(None),
+        Err(e) if e.is_other() => {
+            return Err(portal::PickError::new(
+                "Screenshot permission denied — enable Screenshots for rtool in Settings → Apps → rtool, or open rtool and click Capture once",
+            ));
+        }
+        Err(e) => return Err(e),
+    }
+
+    let (ack, wait) = mpsc::sync_channel(1);
+    if tx.send(CaptureEvent::HideWindow(ack)).is_err() {
+        return Err(portal::PickError::new("capture cancelled"));
+    }
+    let _ = wait.recv_timeout(Duration::from_secs(5));
+    std::thread::sleep(Duration::from_millis(250));
+    portal::capture_screenshot(target)
 }
 
 fn finish_capture(
@@ -342,7 +426,7 @@ fn finish_capture(
             Err(e) => status.set_text(&format!("Save failed: {e}")),
         },
         _ => {
-            open_editor(window, surface, config.clone());
+            open_editor(surface, config.clone());
             status.set_text("Captured — annotate in the editor");
         }
     }
@@ -820,19 +904,37 @@ impl EditorState {
 }
 
 fn open_editor(
-    parent: &libadwaita::ApplicationWindow,
     surface: gtk4::cairo::ImageSurface,
     config: Rc<RefCell<AppConfig>>,
 ) {
     let window = gtk4::Window::new();
     window.set_title(Some("rtool — Annotate Screenshot"));
-    window.set_transient_for(Some(parent));
+    // No transient_for: GNOME centers standalone windows on the monitor,
+    // whereas a larger transient of the left-placed main window goes off-screen.
     window.set_default_size(1100, 760);
 
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
 
+    let tools_cfg = config.borrow().editor_tools.clone();
+    let tool_defs: Vec<(&str, ToolKind, &str)> = [
+        ("Pencil", ToolKind::Pencil, "Freehand pencil (P)", tools_cfg.pencil),
+        ("Marker", ToolKind::Marker, "Highlighter marker (M)", tools_cfg.marker),
+        ("Line", ToolKind::Line, "Straight line (L)", tools_cfg.line),
+        ("Arrow", ToolKind::Arrow, "Arrow (A)", tools_cfg.arrow),
+        ("Box", ToolKind::Rectangle, "Rectangle (R)", tools_cfg.rectangle),
+        ("Circle", ToolKind::Ellipse, "Ellipse (E)", tools_cfg.circle),
+        ("Text", ToolKind::Text, "Text (T)", tools_cfg.text),
+        ("Blur", ToolKind::Blur, "Blur region (B)", tools_cfg.blur),
+        ("Invert", ToolKind::Invert, "Invert colors in region (I)", tools_cfg.invert),
+        ("Crop", ToolKind::Crop, "Crop image to region (O)", tools_cfg.crop),
+    ]
+    .into_iter()
+    .filter_map(|(label, kind, tip, enabled)| enabled.then_some((label, kind, tip)))
+    .collect();
+    let initial_tool = tool_defs.first().map(|d| d.1).unwrap_or(ToolKind::Crop);
+
     let state = Rc::new(RefCell::new(EditorState {
-        tool: ToolKind::Pencil,
+        tool: initial_tool,
         color: (0.95, 0.26, 0.21),
         thickness: 3.0,
         sticker: "★".into(),
@@ -903,7 +1005,7 @@ fn open_editor(
     }
 
     // ---------------- Status ----------------
-    let status = gtk4::Label::new(Some("Draw on the screenshot — Copy, Save, Pin or Upload"));
+    let status = gtk4::Label::new(Some("Draw on the screenshot — Enter copies • Ctrl+Z undo • Ctrl+Shift+S save as"));
     status.set_xalign(0.0);
     status.set_hexpand(true);
     status.set_wrap(false);
@@ -1088,12 +1190,10 @@ fn open_editor(
                     } else {
                         let scale_inv = 1.0 / st.scale.max(0.01);
                         let radius = ((st.thickness * scale_inv) * 1.5).round().max(4.0) as i32;
-                        let block = ((st.thickness * scale_inv) * 2.0).round().max(6.0) as i32;
                         match clone_surface(st.current()) {
                             Ok(mut next) => {
                                 let res = match tool {
                                     ToolKind::Blur => blur_region(&mut next, x, y, rw, rh, radius),
-                                    ToolKind::Pixelate => pixelate_region(&mut next, x, y, rw, rh, block),
                                     ToolKind::Invert => invert_region(&mut next, x, y, rw, rh),
                                     _ => Ok(()),
                                 };
@@ -1190,28 +1290,13 @@ fn open_editor(
     tool_bar.add_css_class("screenshot-toolbar");
 
     let tool_buttons: Rc<Vec<(ToolKind, gtk4::Button)>> = Rc::new({
-        let defs: [(&str, ToolKind, &str); 13] = [
-            ("Pencil", ToolKind::Pencil, "Freehand pencil (P)"),
-            ("Marker", ToolKind::Marker, "Highlighter marker (M)"),
-            ("Line", ToolKind::Line, "Straight line (L)"),
-            ("Arrow", ToolKind::Arrow, "Arrow (A)"),
-            ("Box", ToolKind::Rectangle, "Rectangle (R)"),
-            ("Circle", ToolKind::Ellipse, "Ellipse (E)"),
-            ("Text", ToolKind::Text, "Text (T)"),
-            ("Sticker", ToolKind::Sticker, "Sticker stamp (S)"),
-            ("Blur", ToolKind::Blur, "Blur region (B)"),
-            ("Pixelate", ToolKind::Pixelate, "Pixelate region (X)"),
-            ("Invert", ToolKind::Invert, "Invert colors in region (I)"),
-            ("Crop", ToolKind::Crop, "Crop image to region (O)"),
-            ("Grab color", ToolKind::GrabColor, "Pick a color from the image (G)"),
-        ];
         let mut out = Vec::new();
-        for (label, kind, tip) in defs {
+        for (label, kind, tip) in tool_defs {
             let btn = gtk4::Button::with_label(label);
             btn.set_tooltip_text(Some(tip));
             btn.add_css_class("flat");
             btn.add_css_class("screenshot-tool-btn");
-            if kind == ToolKind::Pencil {
+            if kind == initial_tool {
                 btn.add_css_class("screenshot-tool-active");
             }
             out.push((kind, btn));
@@ -1236,7 +1321,7 @@ fn open_editor(
     }
     root.append(&tool_bar);
 
-    // ---------------- Style bar (colors, thickness, sticker) ----------------
+    // ---------------- Style bar (colors, thickness) ----------------
     let style_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     style_bar.set_margin_start(8);
     style_bar.set_margin_end(8);
@@ -1297,18 +1382,6 @@ fn open_editor(
         });
     }
     style_bar.append(&size_spin);
-
-    style_bar.append(&gtk4::Label::new(Some("Sticker")));
-    let sticker_box = gtk4::DropDown::from_strings(&STICKERS);
-    {
-        let state = state.clone();
-        sticker_box.connect_selected_notify(move |c| {
-            if let Some(t) = STICKERS.get(c.selected() as usize) {
-                state.borrow_mut().sticker = t.to_string();
-            }
-        });
-    }
-    style_bar.append(&sticker_box);
     root.append(&style_bar);
 
     root.append(&canvas);
@@ -1321,27 +1394,13 @@ fn open_editor(
     action_bar.set_margin_bottom(8);
     action_bar.add_css_class("screenshot-toolbar");
 
-    let btn_undo = gtk4::Button::with_label("Undo");
-    let btn_redo = gtk4::Button::with_label("Redo");
     let btn_copy = gtk4::Button::with_label("Copy");
     btn_copy.add_css_class("suggested-action");
-    let btn_save = gtk4::Button::with_label("Save");
     let btn_save_as = gtk4::Button::with_label("Save As");
-    let btn_pin = gtk4::Button::with_label("Pin");
-    let btn_upload = gtk4::Button::with_label("Upload");
-    let btn_folder = gtk4::Button::with_label("Folder");
-    let btn_close = gtk4::Button::with_label("Close");
-    btn_undo.set_tooltip_text(Some("Undo (Ctrl+Z)"));
-    btn_redo.set_tooltip_text(Some("Redo (Ctrl+Shift+Z)"));
-    btn_copy.set_tooltip_text(Some("Copy annotated image to clipboard (Ctrl+C)"));
-    btn_save.set_tooltip_text(Some("Save to the configured folder (Ctrl+S)"));
+    btn_copy.set_tooltip_text(Some("Copy annotated image to clipboard (Enter or Ctrl+C)"));
     btn_save_as.set_tooltip_text(Some("Choose file name and location (Ctrl+Shift+S)"));
-    btn_pin.set_tooltip_text(Some("Open a pinned copy window (Esc closes it)"));
-    btn_upload.set_tooltip_text(Some("Upload to Imgur (needs screenshot.imgur_client_id in config)"));
-    btn_folder.set_tooltip_text(Some("Open the screenshots folder"));
-    btn_close.set_tooltip_text(Some("Close the editor (Esc)"));
 
-    for b in [&btn_undo, &btn_redo, &btn_copy, &btn_save, &btn_save_as, &btn_pin, &btn_upload, &btn_folder, &btn_close] {
+    for b in [&btn_copy, &btn_save_as] {
         b.add_css_class("flat");
         action_bar.append(b);
     }
@@ -1432,113 +1491,13 @@ fn open_editor(
             });
         })
     };
-    let do_pin: Rc<dyn Fn()> = {
-        let state = state.clone();
-        let window = window.clone();
-        let status = status.clone();
-        Rc::new(move || match clone_surface(state.borrow().current()) {
-            Ok(s) => {
-                pin_surface(&window, s);
-                status.set_text("Pinned a copy — press Esc in that window to close it");
-            }
-            Err(e) => status.set_text(&format!("Pin failed: {e}")),
-        })
-    };
-    let do_folder: Rc<dyn Fn()> = {
-        let config = config.clone();
-        let status = status.clone();
-        Rc::new(move || {
-            let dir = config.borrow().screenshot.resolved_save_dir();
-            if let Err(e) = open_folder(&dir) {
-                status.set_text(&format!("Could not open folder: {e}"));
-            }
-        })
-    };
-    let do_upload: Rc<dyn Fn()> = {
-        let state = state.clone();
-        let config = config.clone();
-        let status = status.clone();
-        let btn_upload = btn_upload.clone();
-        let window = window.clone();
-        Rc::new(move || {
-            let client_id = config.borrow().screenshot.imgur_client_id.trim().to_string();
-            if client_id.is_empty() {
-                status.set_text("Set screenshot.imgur_client_id in ~/.config/rtool/config.json to upload");
-                return;
-            }
-            let png = match surface_to_png(state.borrow().current()) {
-                Ok(b) => b,
-                Err(e) => {
-                    status.set_text(&format!("Upload failed: {e}"));
-                    return;
-                }
-            };
-            btn_upload.set_sensitive(false);
-            status.set_text("Uploading to Imgur…");
-            let status = status.clone();
-            let btn = btn_upload.clone();
-            let window = window.clone();
-            let (tx, rx) = mpsc::channel::<Result<String, String>>();
-            std::thread::spawn(move || {
-                let _ = tx.send(upload_imgur(&client_id, &png));
-            });
-            glib::timeout_add_local(Duration::from_millis(100), move || match rx.try_recv() {
-                Ok(Ok(link)) => {
-                    window.clipboard().set_text(&link);
-                    status.set_text(&format!("Uploaded (link copied): {link}"));
-                    btn.set_sensitive(true);
-                    glib::ControlFlow::Break
-                }
-                Ok(Err(e)) => {
-                    status.set_text(&format!("Upload failed: {e}"));
-                    btn.set_sensitive(true);
-                    glib::ControlFlow::Break
-                }
-                Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    status.set_text("Upload failed unexpectedly");
-                    btn.set_sensitive(true);
-                    glib::ControlFlow::Break
-                }
-            });
-        })
-    };
-
-    {
-        let f = do_undo.clone();
-        btn_undo.connect_clicked(move |_| f());
-    }
-    {
-        let f = do_redo.clone();
-        btn_redo.connect_clicked(move |_| f());
-    }
     {
         let f = do_copy.clone();
         btn_copy.connect_clicked(move |_| f());
     }
     {
-        let f = do_save.clone();
-        btn_save.connect_clicked(move |_| f());
-    }
-    {
         let f = do_save_as.clone();
         btn_save_as.connect_clicked(move |_| f());
-    }
-    {
-        let f = do_pin.clone();
-        btn_pin.connect_clicked(move |_| f());
-    }
-    {
-        let f = do_upload.clone();
-        btn_upload.connect_clicked(move |_| f());
-    }
-    {
-        let f = do_folder.clone();
-        btn_folder.connect_clicked(move |_| f());
-    }
-    {
-        let w = window.clone();
-        btn_close.connect_clicked(move |_| w.close());
     }
 
     // ---------------- Editor keyboard shortcuts ----------------
@@ -1559,6 +1518,10 @@ fn open_editor(
                 return glib::Propagation::Proceed;
             }
             use gtk4::gdk::{Key, ModifierType};
+            if matches!(keyval, Key::Return | Key::KP_Enter) {
+                do_copy();
+                return glib::Propagation::Stop;
+            }
             let ctrl = mods.contains(ModifierType::CONTROL_MASK);
             let shift = mods.contains(ModifierType::SHIFT_MASK);
             let other = mods.intersects(ModifierType::ALT_MASK | ModifierType::SUPER_MASK);
@@ -1605,24 +1568,23 @@ fn open_editor(
                 Some('R') => Some(ToolKind::Rectangle),
                 Some('E') => Some(ToolKind::Ellipse),
                 Some('T') => Some(ToolKind::Text),
-                Some('S') => Some(ToolKind::Sticker),
                 Some('B') => Some(ToolKind::Blur),
-                Some('X') => Some(ToolKind::Pixelate),
                 Some('I') => Some(ToolKind::Invert),
                 Some('O') => Some(ToolKind::Crop),
-                Some('G') => Some(ToolKind::GrabColor),
                 _ => None,
             };
             if let Some(kind) = tool {
-                state.borrow_mut().tool = kind;
-                for (k, b) in tool_buttons.iter() {
-                    if *k == kind {
-                        b.add_css_class("screenshot-tool-active");
-                    } else {
-                        b.remove_css_class("screenshot-tool-active");
+                if tool_buttons.iter().any(|(k, _)| *k == kind) {
+                    state.borrow_mut().tool = kind;
+                    for (k, b) in tool_buttons.iter() {
+                        if *k == kind {
+                            b.add_css_class("screenshot-tool-active");
+                        } else {
+                            b.remove_css_class("screenshot-tool-active");
+                        }
                     }
+                    return glib::Propagation::Stop;
                 }
-                return glib::Propagation::Stop;
             }
             glib::Propagation::Proceed
         });
@@ -1635,6 +1597,7 @@ fn open_editor(
 /// Pinned copy window. Wayland has no always-on-top API in GTK4, so this is a
 /// separate window; on compositors that stack transient windows on top it
 /// stays above the editor. Esc closes it.
+#[allow(dead_code)]
 fn pin_surface(parent: &gtk4::Window, surface: gtk4::cairo::ImageSurface) {
     let w = surface.width().max(1);
     let h = surface.height().max(1);
@@ -1682,6 +1645,7 @@ fn pin_surface(parent: &gtk4::Window, surface: gtk4::cairo::ImageSurface) {
     win.present();
 }
 
+#[allow(dead_code)]
 fn upload_imgur(client_id: &str, png: &[u8]) -> Result<String, String> {
     let tmp = std::env::temp_dir().join(format!("rtool-upload-{}.png", std::process::id()));
     std::fs::write(&tmp, png).map_err(|e| format!("write temp png: {e}"))?;
@@ -1711,6 +1675,7 @@ fn upload_imgur(client_id: &str, png: &[u8]) -> Result<String, String> {
     parse_imgur_link(&body)
 }
 
+#[allow(dead_code)]
 fn parse_imgur_link(body: &str) -> Result<String, String> {
     let v: serde_json::Value = serde_json::from_str(body).map_err(|e| format!("bad response: {e}"))?;
     if let Some(err) = v.pointer("/data/error") {

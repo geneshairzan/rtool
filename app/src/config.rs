@@ -31,6 +31,52 @@ impl Default for ShortcutsConfig {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
+/// Tools shown in the screenshot annotation editor's top toolbar.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EditorToolsConfig {
+    #[serde(default = "default_true")]
+    pub pencil: bool,
+    #[serde(default = "default_true")]
+    pub marker: bool,
+    #[serde(default)]
+    pub line: bool,
+    #[serde(default = "default_true")]
+    pub arrow: bool,
+    #[serde(default = "default_true")]
+    pub rectangle: bool,
+    #[serde(default)]
+    pub circle: bool,
+    #[serde(default = "default_true")]
+    pub text: bool,
+    #[serde(default = "default_true")]
+    pub blur: bool,
+    #[serde(default)]
+    pub invert: bool,
+    #[serde(default = "default_true")]
+    pub crop: bool,
+}
+
+impl Default for EditorToolsConfig {
+    fn default() -> Self {
+        Self {
+            pencil: true,
+            marker: true,
+            line: false,
+            arrow: true,
+            rectangle: true,
+            circle: false,
+            text: true,
+            blur: true,
+            invert: false,
+            crop: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScreenshotConfig {
     /// Where captures are saved; empty means ~/Pictures/Screenshots.
@@ -66,6 +112,8 @@ pub struct AppConfig {
     pub shortcuts: ShortcutsConfig,
     #[serde(default)]
     pub screenshot: ScreenshotConfig,
+    #[serde(default)]
+    pub editor_tools: EditorToolsConfig,
 }
 
 impl AppConfig {
@@ -171,6 +219,17 @@ mod tests {
         assert_eq!(cfg.shortcuts.pick_color, "Ctrl+P");
         assert_eq!(cfg.shortcuts.screenshot, "Ctrl+Shift+P");
         assert!(cfg.screenshot.imgur_client_id.is_empty());
+    }
+
+    #[test]
+    fn editor_tool_defaults_disable_line_circle_invert() {
+        let tools = AppConfig::default().editor_tools;
+        assert!(tools.pencil && tools.marker && tools.arrow && tools.rectangle);
+        assert!(tools.text && tools.blur && tools.crop);
+        assert!(!tools.line && !tools.circle && !tools.invert);
+        let cfg: AppConfig = serde_json::from_str("{}").unwrap();
+        assert!(!cfg.editor_tools.line);
+        assert!(cfg.editor_tools.pencil);
     }
 
     #[test]

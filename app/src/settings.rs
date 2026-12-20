@@ -33,7 +33,11 @@ pub fn show_settings(
     stack.set_hexpand(true);
     stack.set_vexpand(true);
 
-    let nav_items = [("shortcuts", "Shortcuts"), ("about", "About rtool")];
+    let nav_items = [
+        ("shortcuts", "Shortcuts"),
+        ("editor", "Editor"),
+        ("about", "About rtool"),
+    ];
     let nav_buttons: Rc<RefCell<Vec<(String, gtk4::Button)>>> = Rc::new(RefCell::new(Vec::new()));
 
     for (i, (page_id, label)) in nav_items.iter().enumerate() {
@@ -291,6 +295,115 @@ pub fn show_settings(
             sc_status.set_text("Reset to defaults: Ctrl+Shift+Alt+C (Color Picker), Ctrl+Shift+P (Screenshot)");
         });
     }
+
+    // ---------------- Editor toolbar page ----------------
+    let page_editor = gtk4::Box::new(gtk4::Orientation::Vertical, 16);
+    page_editor.set_margin_start(28);
+    page_editor.set_margin_end(28);
+    page_editor.set_margin_top(8);
+    page_editor.set_margin_bottom(24);
+
+    let ed_title = gtk4::Label::new(Some("Screenshot Editor Toolbar"));
+    ed_title.add_css_class("antigravity-content-title");
+    ed_title.set_halign(gtk4::Align::Start);
+    page_editor.append(&ed_title);
+
+    let ed_desc = gtk4::Label::new(Some(
+        "Choose which tools appear in the screenshot editor's top toolbar. \
+         Line, Circle and Invert are disabled by default.",
+    ));
+    ed_desc.add_css_class("antigravity-content-desc");
+    ed_desc.set_halign(gtk4::Align::Start);
+    ed_desc.set_wrap(true);
+    page_editor.append(&ed_desc);
+
+    let ed_card = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    ed_card.add_css_class("antigravity-card");
+
+    let editor_items = [
+        ("pencil", "Pencil", "Freehand drawing"),
+        ("marker", "Marker", "Highlighter marker"),
+        ("line", "Line", "Straight line"),
+        ("arrow", "Arrow", "Arrow"),
+        ("rectangle", "Box", "Rectangle"),
+        ("circle", "Circle", "Ellipse"),
+        ("text", "Text", "Text label"),
+        ("blur", "Blur", "Blur region"),
+        ("invert", "Invert", "Invert colors in region"),
+        ("crop", "Crop", "Crop image to region"),
+    ];
+    for (i, (id, title, desc_text)) in editor_items.into_iter().enumerate() {
+        if i > 0 {
+            let sep = gtk4::Separator::new(gtk4::Orientation::Horizontal);
+            sep.add_css_class("antigravity-card-sep");
+            ed_card.append(&sep);
+        }
+        let row_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
+        row_box.add_css_class("antigravity-card-row");
+        row_box.set_margin_start(16);
+        row_box.set_margin_end(16);
+        row_box.set_margin_top(10);
+        row_box.set_margin_bottom(10);
+
+        let text_vbox = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+        text_vbox.set_hexpand(true);
+        let t_lbl = gtk4::Label::new(Some(title));
+        t_lbl.add_css_class("antigravity-row-title");
+        t_lbl.set_halign(gtk4::Align::Start);
+        text_vbox.append(&t_lbl);
+        let d_lbl = gtk4::Label::new(Some(desc_text));
+        d_lbl.add_css_class("antigravity-row-desc");
+        d_lbl.set_halign(gtk4::Align::Start);
+        text_vbox.append(&d_lbl);
+        row_box.append(&text_vbox);
+
+        let switch = gtk4::Switch::new();
+        switch.set_valign(gtk4::Align::Center);
+        {
+            let cfg = config.borrow();
+            let tools = &cfg.editor_tools;
+            let active = match id {
+                "pencil" => tools.pencil,
+                "marker" => tools.marker,
+                "line" => tools.line,
+                "arrow" => tools.arrow,
+                "rectangle" => tools.rectangle,
+                "circle" => tools.circle,
+                "text" => tools.text,
+                "blur" => tools.blur,
+                "invert" => tools.invert,
+                _ => tools.crop,
+            };
+            switch.set_active(active);
+        }
+        row_box.append(&switch);
+        ed_card.append(&row_box);
+
+        let config = config.clone();
+        let id = id.to_string();
+        switch.connect_state_set(move |_, active| {
+            {
+                let mut cfg = config.borrow_mut();
+                let tools = &mut cfg.editor_tools;
+                match id.as_str() {
+                    "pencil" => tools.pencil = active,
+                    "marker" => tools.marker = active,
+                    "line" => tools.line = active,
+                    "arrow" => tools.arrow = active,
+                    "rectangle" => tools.rectangle = active,
+                    "circle" => tools.circle = active,
+                    "text" => tools.text = active,
+                    "blur" => tools.blur = active,
+                    "invert" => tools.invert = active,
+                    _ => tools.crop = active,
+                }
+                cfg.save();
+            }
+            glib::Propagation::Proceed
+        });
+    }
+    page_editor.append(&ed_card);
+    stack.add_named(&page_editor, Some("editor"));
 
     // ---------------- About page ----------------
     let page_about = gtk4::Box::new(gtk4::Orientation::Vertical, 16);

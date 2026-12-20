@@ -19,7 +19,6 @@ pub enum ToolKind {
     Text,
     Sticker,
     Blur,
-    Pixelate,
     Invert,
     Crop,
     GrabColor,
@@ -41,7 +40,7 @@ impl ToolKind {
 
     /// Tools applied to the selected rectangle on release.
     pub fn is_region_effect(self) -> bool {
-        matches!(self, Self::Blur | Self::Pixelate | Self::Invert | Self::Crop)
+        matches!(self, Self::Blur | Self::Invert | Self::Crop)
     }
 }
 
@@ -232,6 +231,7 @@ fn bgra_offsets() -> (usize, usize, usize) {
 }
 
 /// Mosaic the selected region into blocks of `block` image pixels.
+#[allow(dead_code)]
 pub fn pixelate_region(surface: &mut ImageSurface, x: i32, y: i32, w: i32, h: i32, block: i32) -> Result<(), String> {
     let Some((x, y, w, h)) = clamp_region(surface, x, y, w, h) else { return Ok(()) };
     let block = block.max(2);

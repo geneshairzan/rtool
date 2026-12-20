@@ -8,7 +8,7 @@
       rtool is a small, fast, native Linux toolbox. Pick a color from
       anywhere on screen and copy it as HEX, RGB, HSL, HSV or CMYK, or
       capture a screenshot and annotate it with arrows, shapes, text,
-      blur, pixelate, crop, pin and upload. Pure Rust and GTK4.
+      blur, crop and more. Pure Rust and GTK4.
     </p>
   </description>
   <metadata_license>MIT</metadata_license>
